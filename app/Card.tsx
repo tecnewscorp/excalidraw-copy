@@ -1,0 +1,93 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { api, formatDate, formatSize } from './client.ts';
+
+type Details = {
+  id: string; name: string; kind: 'folder' | 'file'; level: number;
+  versions: { id: string; number: number; size: number; sha256: string | null; createdAt: string; author: string | null }[];
+  people: { id: string; name: string; role: string; level: number }[] | null;
+  events: { id: number; type: string; data: Record<string, unknown>; createdAt: string; actor: string | null }[] | null;
+};
+
+const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
+  'folder.created': () => 'criou a pasta',
+  'version.created': (d) => `enviou a versão ${d.version}`,
+  'version.hashed': (d) => `versão ${d.version} registrada`,
+  'file.downloaded': (d) => `baixou a versão ${d.version}`,
+  'node.renamed': (d) => `renomeou de "${d.from}" para "${d.to}"`,
+  'node.moved': () => 'moveu de lugar',
+  'node.trashed': () => 'enviou para a lixeira',
+  'node.restored': () => 'restaurou da lixeira',
+  'access.changed': () => 'alterou um acesso',
+};
+
+export function Card({ id, onClose, onChange }: { id: string; onClose: () => void; onChange: () => Promise<void> }) {
+  const [d, setD] = useState<Details | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    try { setD(await api<Details>(`/api/nodes/${id}`)); } catch (e) { setError((e as Error).message); }
+  }, [id]);
+  useEffect(() => { void load(); }, [load]);
+
+  const pending = d?.versions.some((v) => !v.sha256);
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [pending, load]);
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setError('');
+    try { await fn(); await load(); } catch (e) { setError((e as Error).message); }
+    await onChange();
+  };
+
+  return (
+    <aside className="card" aria-label="Ficha do item">
+      <button className="close" onClick={onClose}>Fechar</button>
+      {error && <p role="alert" className="error">{error}</p>}
+      {d && <>
+        <h2>{d.name}</h2>
+        <div className="actions">
+          {d.kind === 'file' && <a className="button primary" href={`/api/nodes/${id}/download`}>Baixar</a>}
+          {d.level >= 2 && <button onClick={() => {
+            const name = prompt('Novo nome', d.name);
+            if (name && name !== d.name) void act(() => api(`/api/nodes/${id}`, 'PATCH', { name }));
+          }}>Renomear</button>}
+          {d.level >= 2 && <button onClick={async () => {
+            try { await api(`/api/nodes/${id}`, 'DELETE'); onClose(); await onChange(); } catch (e) { setError((e as Error).message); }
+          }}>Mover para a lixeira</button>}
+        </div>
+
+        {d.kind === 'file' && <section>
+          <h3>Versões</h3>
+          <ol className="versions">{d.versions.map((v) => <li key={v.id}>
+            <div><a href={`/api/nodes/${id}/download?version=${v.number}`}>Versão {v.number}</a> <span>{formatSize(v.size)}</span></div>
+            <p>{v.author ?? 'Pessoa removida'}, {formatDate(v.createdAt)}</p>
+            {v.sha256
+              ? <p className="stamp"><b>Registrado</b><code title="SHA 256 calculado no servidor">{v.sha256.match(/.{1,8}/g)!.join(' ')}</code></p>
+              : <p className="waiting">Calculando o registro de integridade</p>}
+          </li>)}</ol>
+        </section>}
+
+        {d.people && <section>
+          <h3>Quem tem acesso</h3>
+          <ul className="people">{d.people.map((p) => <li key={p.id}>
+            <span>{p.name}</span>
+            {p.role !== 'member' ? <span className="fixed">Administra tudo</span>
+              : <select aria-label={`Acesso de ${p.name}`} value={p.level}
+                  onChange={(e) => act(() => api(`/api/nodes/${id}/grants`, 'PUT', { userId: p.id, level: Number(e.target.value) }))}>
+                  <option value={0}>Só herdado</option><option value={1}>Pode ver</option><option value={2}>Pode editar</option><option value={3}>Pode gerenciar</option>
+                </select>}
+          </li>)}</ul>
+          <p className="hint">Acessos dados em uma pasta valem para tudo dentro dela.</p>
+        </section>}
+
+        {d.events && <section>
+          <h3>Histórico</h3>
+          <ul className="events">{d.events.map((e) => <li key={e.id}><time>{formatDate(e.createdAt)}</time> <span>{e.actor ?? 'Sistema:'} {EVENT[e.type]?.(e.data) ?? e.type}</span></li>)}</ul>
+        </section>}
+      </>}
+    </aside>
+  );
+}

@@ -1,0 +1,80 @@
+/* Arquivo de aço e tinta de carimbo: verde petróleo no móvel, violeta só para o que foi registrado. */
+:root {
+  --steel: #17424a; --steel-light: #cfdedd; --desk: #e9efee; --sheet: #ffffff;
+  --ink: #14262a; --muted: #4d6367; --stamp: #5b2a91; --danger: #a3221f;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); color: var(--ink); font: 400 1rem/1.5 'Schibsted Grotesk Variable', system-ui, sans-serif; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
+h2 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
+h3 { font-size: 1rem; margin-bottom: .5rem; }
+button, input, select, .button { font: inherit; color: inherit; }
+button, .button { background: none; border: 1px solid transparent; border-radius: 4px; padding: .4rem .7rem; min-height: 2.5rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.actions > *, .row-actions button, .close, .sending button { border-color: #9db4b4; background: var(--sheet); }
+.actions > :hover, .row-actions button:hover, .close:hover { border-color: var(--steel); }
+button.primary, .button.primary { background: var(--steel); border-color: var(--steel); color: #fff; }
+button.primary:hover, .button.primary:hover { background: #0f3037; }
+:focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+.error { color: var(--danger); } .hint { color: var(--muted); font-size: .875rem; }
+.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+
+.shell { min-height: 100dvh; display: grid; grid-template: auto 1fr / minmax(0, 1fr); }
+.shell.with-card { grid-template-columns: minmax(0, 1fr) 25rem; }
+.top { grid-column: 1 / -1; background: var(--steel); color: #fff; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1rem; padding: .75rem 1.5rem 0; }
+.top > * { margin-bottom: .5rem; } .top > span, .brand { padding-block: .4rem; }
+.brand { font-size: 1.25rem; line-height: 1.5rem; } .org { color: var(--steel-light); }
+/* Abas de pasta suspensa, presas à mesa. */
+.top nav { display: flex; gap: .25rem; margin: 0 auto 0 1rem; }
+.top nav button { border-radius: 8px 8px 0 0; padding-inline: 1.1rem; }
+.top nav button[aria-current=true] { background: var(--desk); color: var(--ink); font-weight: 600; }
+.top :focus-visible { outline-color: #fff; }
+
+.files { padding: 1.75rem 1.5rem 4rem; }
+.files.dragging { box-shadow: inset 0 0 0 4px var(--steel); }
+.bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1.25rem; min-height: 2.5rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.crumb { padding: 0 .15rem; min-height: 0; color: var(--steel); font-weight: 500; text-decoration: underline; text-underline-offset: .2em; }
+.sep { margin-inline: .4rem; color: var(--muted); font-weight: 400; }
+.sending { margin-bottom: 1.25rem; display: grid; gap: .5rem; }
+.sending li { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
+.sending .name { overflow-wrap: anywhere; } .sending progress { flex: 1; min-width: 8rem; max-width: 24rem; accent-color: var(--steel); }
+.empty { padding: 4rem 1rem; text-align: center; color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; background: var(--sheet); }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: .875rem; }
+th, td { padding: .35rem .9rem; border-bottom: 1px solid var(--steel-light); }
+td.wide { color: var(--muted); white-space: nowrap; } .num { text-align: right; font-variant-numeric: tabular-nums; }
+tr[aria-selected=true] td { background: #dfeae9; }
+.row-actions { text-align: right; width: 1%; }
+.item { padding-inline: 0; text-align: left; gap: .7rem; width: 100%; }
+.item span { overflow-wrap: anywhere; } .item:hover:enabled span { text-decoration: underline; text-underline-offset: .2em; }
+.item:disabled { cursor: default; color: inherit; }
+.item small { color: var(--muted); white-space: nowrap; }
+.item::before { content: ''; flex: none; width: 1.25rem; }
+.item.folder { font-weight: 600; }
+.item.folder::before { height: 1rem; background: var(--steel); clip-path: polygon(0 0, 42% 0, 54% 20%, 100% 20%, 100% 100%, 0 100%); }
+.item.file::before { height: 1.35rem; width: 1rem; margin-inline: .125rem; background: #9db4b4; clip-path: polygon(0 0, 65% 0, 100% 27%, 100% 100%, 0 100%); }
+
+.card { background: var(--sheet); padding: 1.75rem 1.5rem 3rem; border-left: 1px solid #b9cccb; display: flex; flex-direction: column; gap: 1.25rem; align-items: stretch; }
+.card .close { align-self: end; margin-bottom: -1rem; }
+.versions { display: grid; gap: 1.25rem; } .versions div { display: flex; justify-content: space-between; }
+.versions a { color: var(--steel); font-weight: 600; } .versions p { color: var(--muted); font-size: .875rem; }
+.versions .stamp { margin-top: .5rem; border: 2px solid var(--stamp); border-radius: 3px; color: var(--stamp); padding: .45rem .65rem; }
+.stamp b { display: block; font-size: 1rem; } .stamp code { font: .75rem/1.6 ui-monospace, monospace; }
+.people li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.75rem; }
+.people select { min-height: 2.5rem; border: 1px solid #9db4b4; border-radius: 4px; background: var(--sheet); padding-inline: .5rem; } .fixed { color: var(--muted); }
+.events { font-size: .875rem; display: grid; gap: .4rem; } .events time { color: var(--muted); } .events li { overflow-wrap: anywhere; }
+
+.login { max-width: 24rem; margin: 18vh auto 0; padding: 1.5rem; }
+.login h1 { font-size: 2.5rem; margin-bottom: 1.5rem; color: var(--steel); }
+.login form { display: grid; gap: .6rem; } .login input { min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #7d9797; border-radius: 4px; background: var(--sheet); }
+.login button { justify-content: center; }
+
+@media (max-width: 52rem) {
+  .shell.with-card { grid-template-columns: minmax(0, 1fr); }
+  .card { position: fixed; inset: 0; overflow: auto; border: 0; z-index: 1; }
+  .wide, .org, .who { display: none; }
+  .top, .files { padding-inline: 1rem; } .top nav { margin-left: 0; } .top nav button { padding-inline: .7rem; }
+}
