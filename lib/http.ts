@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { withPortal, withTenant, type PortalTx, type Tx } from './db.ts';
 import { AppError, notFound } from './errors.ts';
-import { COOKIE, unseal } from './session.ts';
+import { COOKIE, readSession } from './session.ts';
 
 // Em rotas sem segmento dinâmico o Next não envia params em tempo de execução.
 type Ctx = { params: Promise<Record<string, string>> };
@@ -37,7 +37,7 @@ export const portalRoute = (fn: (tx: PortalTx, req: NextRequest, params: Record<
 /** Rota autenticada: roda inteira dentro do contexto do cliente. */
 export const route = (fn: (tx: Tx, req: NextRequest, params: Record<string, string>) => Promise<unknown>) =>
   handler(async (req, ctx) => {
-    const session = unseal(req.cookies.get(COOKIE)?.value);
+    const session = await readSession(req.cookies.get(COOKIE)?.value);
     if (!session) throw new AppError(401, 'Entre para continuar.');
     const params = await readParams(ctx);
     const result = await withTenant(session, (tx) => fn(tx, req, params));

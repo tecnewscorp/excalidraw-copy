@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { FileLink, type Scan } from './FileLink.tsx';
 import { api, formatDate, formatSize } from './client.ts';
 
 type Details = {
   id: string; name: string; kind: 'folder' | 'file'; level: number;
-  versions: { id: string; number: number; size: number; sha256: string | null; createdAt: string; author: string | null }[];
+  versions: { id: string; number: number; size: number; sha256: string | null; scan: Scan; createdAt: string; author: string | null }[];
   people: { id: string; name: string; role: string; level: number }[] | null;
   events: { id: number; type: string; data: Record<string, unknown>; createdAt: string; actor: string | null }[] | null;
 };
@@ -13,6 +14,7 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   'folder.created': () => 'criou a pasta',
   'version.created': (d) => `enviou a versão ${d.version}`,
   'version.hashed': (d) => `versão ${d.version} registrada`,
+  'version.infected': (d) => `versão ${d.version} bloqueada pelo antivírus (${d.signature})`,
   'file.downloaded': (d) => `baixou a versão ${d.version}`,
   'node.renamed': (d) => `renomeou de "${d.from}" para "${d.to}"`,
   'node.moved': () => 'moveu de lugar',
@@ -35,7 +37,7 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
   }, [id]);
   useEffect(() => { void load(); }, [load]);
 
-  const pending = d?.versions.some((v) => !v.sha256);
+  const pending = d?.versions.some((v) => v.scan === 'pending');
   useEffect(() => {
     if (!pending) return;
     const t = setInterval(load, 3000);
@@ -55,7 +57,7 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
       {d && <>
         <h2>{d.name}</h2>
         <div className="actions">
-          {d.kind === 'file' && <a className="button primary" href={`/api/nodes/${id}/download`}>Baixar</a>}
+          {d.kind === 'file' && (d.versions[0]?.scan === 'clean' || d.versions[0]?.scan === 'unscanned') && <FileLink id={id} scan={d.versions[0].scan} className="button primary">Baixar</FileLink>}
           {d.level >= 2 && <button onClick={() => {
             const name = prompt('Novo nome', d.name);
             if (name && name !== d.name) void act(() => api(`/api/nodes/${id}`, 'PATCH', { name }));
@@ -68,11 +70,11 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
         {d.kind === 'file' && <section>
           <h3>Versões</h3>
           <ol className="versions">{d.versions.map((v) => <li key={v.id}>
-            <div><a href={`/api/nodes/${id}/download?version=${v.number}`}>Versão {v.number}</a> <span>{formatSize(v.size)}</span></div>
+            <div><FileLink id={id} version={v.number} scan={v.scan}>Versão {v.number}</FileLink> <span>{formatSize(v.size)}</span></div>
             <p>{v.author ?? 'Pessoa removida'}, {formatDate(v.createdAt)}</p>
             {v.sha256
               ? <p className="stamp"><b>Registrado</b><code title="SHA 256 calculado no servidor">{v.sha256.match(/.{1,8}/g)!.join(' ')}</code></p>
-              : <p className="waiting">Calculando o registro de integridade</p>}
+              : null}
           </li>)}</ol>
         </section>}
 

@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { AppError } from './errors.ts';
 import './pgtypes.ts';
-import { portalSignatureMatches, readPortalToken } from './portal-token.ts';
+import { linkMatches, readLink } from './signed-link.ts';
 
 const store = globalThis as { __acervoPool?: pg.Pool };
 export const pool = (store.__acervoPool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 }));
@@ -38,13 +38,13 @@ export const withTenant = <T>(session: Session, fn: (tx: Tx) => Promise<T>) => t
 /** Porta do cliente externo: papel do banco que só enxerga a solicitação do link. */
 export const withPortal = <T>(token: string, fn: (tx: PortalTx) => Promise<T>) => transaction(async (q) => {
   const gone = new AppError(404, 'Este link não está mais disponível. Peça um novo ao escritório.');
-  const parsed = readPortalToken(token);
-  if (!parsed) throw gone;
-  const { rows } = await q('select org_id, link_version from portal_lookup($1)', [parsed.requestId]);
-  if (!rows[0] || !portalSignatureMatches(parsed, rows[0].link_version)) throw gone;
-  await q("select set_config('app.org_id', $1, true), set_config('app.request_id', $2, true)", [rows[0].org_id, parsed.requestId]);
+  const link = readLink(token);
+  if (!link) throw gone;
+  const { rows } = await q('select org_id, link_version from portal_lookup($1)', [link.id]);
+  if (!rows[0] || !linkMatches('portal', link, rows[0].link_version)) throw gone;
+  await q("select set_config('app.org_id', $1, true), set_config('app.request_id', $2, true)", [rows[0].org_id, link.id]);
   await q('set local role acervo_portal');
-  return fn({ q, orgId: rows[0].org_id, requestId: parsed.requestId });
+  return fn({ q, orgId: rows[0].org_id, requestId: link.id });
 });
 
 export const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === '23505';

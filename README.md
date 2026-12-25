@@ -25,7 +25,17 @@ npm run worker         # em outro terminal
 npm test
 ```
 
-Entre com `ana@exemplo.com` (dona) ou `bruno@exemplo.com` (membro).
+Entre com `ana@exemplo.com` (dona) ou `bruno@exemplo.com` (membro). O link de acesso aparece em `.dev/emails.log`, com o worker ativo.
+
+O ClamAV baixa a base de assinaturas na primeira execução e usa perto de 2 GB de memória. Sem ele, use `ANTIVIRUS=off`: os downloads passam a pedir confirmação.
+
+## Abrir um escritório
+
+O cadastro é fechado durante o piloto. O comando cria a organização e convida a pessoa dona:
+
+```bash
+npm run org:create -- "Contabilidade Modelo" pessoa@email.com "Nome da pessoa"
+```
 
 ## Decisões
 
@@ -40,9 +50,13 @@ Entre com `ana@exemplo.com` (dona) ou `bruno@exemplo.com` (membro).
 8. **Link derivado, não guardado.** É assinado com `SESSION_SECRET`; trocar esse segredo invalida todos os links e sessões. "Trocar link" invalida um só.
 9. **Emails em fila transacional**, com chave de idempotência e novas tentativas. O conteúdo é montado no envio, então só cita o que ainda falta.
 
+10. **Acesso por link de email, sem senha.** Vale 15 minutos, funciona uma vez e só é gasto no clique de confirmação. Sessões ficam no banco como hash e caem quando a pessoa sai da equipe.
+11. **Antivírus fecha por padrão.** Nenhum arquivo é baixado antes da verificação; se o ClamAV cair, os downloads esperam. Acima de 500 MB, ou compactado demais, exige confirmação de quem baixa.
+
 ## Antes de produção
 
-1. Trocar o login de desenvolvimento por um provedor de identidade (`app/api/session`). Em produção ele fica desligado.
-2. Antivírus antes de liberar downloads. Bloqueia a abertura do portal a clientes reais.
-3. Backup com teste de restauração e retenção da lixeira.
-4. Limites de uso por organização.
+1. Hospedagem com HTTPS, `NODE_ENV=production` e segredos próprios.
+2. Domínio de envio verificado no Resend. Sem email ninguém entra.
+3. ClamAV com os limites do `docker-compose.yml`, acessível só pela rede interna.
+4. Backup do banco e do storage, com teste de restauração.
+5. Limite de pedidos por IP no proxy, principalmente em `/api/session` e `/api/portal`.

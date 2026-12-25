@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatDay, formatPeriod } from '../../../../lib/dates.ts';
 import { api, formatDate } from '../../../client.ts';
+import { FileLink, type Scan } from '../../../FileLink.tsx';
 import { useLoad } from '../../../useLoad.ts';
 
-type Item = { id: string; label: string; status: 'pending' | 'sent' | 'none' | 'rejected' | 'accepted'; note: string | null; files: { id: string; name: string }[] };
+type Item = { id: string; label: string; status: 'pending' | 'sent' | 'none' | 'rejected' | 'accepted'; note: string | null; files: { id: string; name: string; scan: Scan }[] };
 type Details = {
   title: string; period: string; due: string; status: 'open' | 'done' | 'cancelled'; folderId: string; level: number; link: string | null;
   client: { id: string; name: string; contactName: string; contactEmail: string }; items: Item[];
@@ -18,9 +19,15 @@ const STATUS: Record<Item['status'], string> = { pending: 'Aguardando o cliente'
 
 export default function Page() {
   const { id } = useParams<{ id: string }>();
-  const { data: d, error, act } = useLoad<Details>(`/api/requests/${id}`);
+  const { data: d, error, load, act } = useLoad<Details>(`/api/requests/${id}`);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const scanning = d?.items.some((i) => i.files.some((f) => f.scan === 'pending'));
+  useEffect(() => {
+    if (!scanning) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [scanning, load]);
   if (!d) return <main className="page">{error && <p role="alert" className="error">{error}</p>}</main>;
   const canReview = d.level >= 2 && d.status !== 'cancelled';
   const review = (item: string, status: string, note = '') => act(() => api(`/api/items/${item}`, 'PATCH', { status, note }));
@@ -36,7 +43,7 @@ export default function Page() {
         <li key={i.id} className="review">
           <div>
             <strong>{i.label}</strong>
-            {i.files.map((f) => <div key={f.id} className="filelist"><a href={`/api/nodes/${f.id}/download`}>{f.name}</a></div>)}
+            {i.files.map((f) => <div key={f.id} className="filelist"><FileLink id={f.id} scan={f.scan}>{f.name}</FileLink></div>)}
             {i.status !== 'accepted' && <p className={i.status === 'rejected' ? 'error' : undefined}>{STATUS[i.status]}{i.note && `: ${i.note}`}</p>}
           </div>
           <div className="actions">

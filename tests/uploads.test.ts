@@ -1,13 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from 'vitest';
-import { expireNextUpload, hashNextVersion } from '../lib/jobs.ts';
+import { expireNextUpload } from '../lib/jobs.ts';
 import { createFolder, details, listFolder, setGrant } from '../lib/nodes.ts';
 import { listParts } from '../lib/storage.ts';
 import { abortUpload, beginUpload, completeUpload, downloadUrl, MAX_SIZE, PART_SIZE } from '../lib/uploads.ts';
-import { admin, as, newOrg, putParts, spec, upload, workerPool } from './helpers.ts';
+import { admin, as, inspectAll, newOrg, putParts, spec, upload, workerPool } from './helpers.ts';
 
 const status = (s: number) => expect.objectContaining({ status: s });
-const hashAll = async () => { while (await hashNextVersion(workerPool)); };
 
 test('envio em partes, retomada, download e hash conferem', async () => {
   const { owner } = await newOrg();
@@ -25,14 +24,14 @@ test('envio em partes, retomada, download e hash conferem', async () => {
   const done = await as(owner, completeUpload, first.id);
   expect(await as(owner, completeUpload, first.id)).toEqual(done);
 
+  await inspectAll();
   const r = await fetch(await as(owner, downloadUrl, done.nodeId));
   expect(Buffer.from(await r.arrayBuffer()).equals(body)).toBe(true);
   expect(r.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''Balan%C3%A7o%20%28final%29%202026.pdf");
 
-  await hashAll();
   const d = await as(owner, details, done.nodeId);
   expect(d.versions[0].sha256).toBe(createHash('sha256').update(body).digest('hex'));
-  expect(d.events!.map((e) => e.type)).toEqual(['version.hashed', 'file.downloaded', 'version.created']);
+  expect(d.events!.map((e) => e.type)).toEqual(['file.downloaded', 'version.hashed', 'version.created']);
   await expect(admin.query("update versions set sha256 = repeat('0', 64) where node_id = $1", [done.nodeId])).rejects.toThrow(/já registrado/);
 });
 
@@ -41,6 +40,7 @@ test('mesmo nome gera nova versão e a anterior continua acessível', async () =
   const v1 = await upload(owner, null, 'contrato.txt', Buffer.from('um'));
   const v2 = await upload(owner, null, 'CONTRATO.txt', Buffer.from('dois'));
   expect(v2).toEqual({ nodeId: v1.nodeId, version: 2 });
+  await inspectAll();
   expect(await (await fetch(await as(owner, downloadUrl, v1.nodeId, 1))).text()).toBe('um');
   expect(await (await fetch(await as(owner, downloadUrl, v1.nodeId))).text()).toBe('dois');
   expect((await as(owner, listFolder, null)).items).toMatchObject([{ version: 2, size: 4 }]);

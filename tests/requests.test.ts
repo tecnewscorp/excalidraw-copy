@@ -6,7 +6,8 @@ import { createFolder, details, listFolder, setGrant, trash } from '../lib/nodes
 import { beginPortalUpload, completePortalUpload, declareNone, portalView } from '../lib/portal.ts';
 import { cancelRequest, clientDetails, createClient, createRequest, createRoutine, listClients, listRequests, requestDetails, reviewItem, rotateLink, setRoutineActive } from '../lib/requests.ts';
 import { cleanTaxId } from '../lib/taxid.ts';
-import { admin, as, newOrg, putParts, workerPool } from './helpers.ts';
+import { downloadUrl } from '../lib/uploads.ts';
+import { admin, as, inspectAll, newOrg, putParts, workerPool } from './helpers.ts';
 
 const status = (s: number) => expect.objectContaining({ status: s });
 const contact = { taxId: '', contactName: 'Carlos', contactEmail: 'carlos@example.com' };
@@ -47,6 +48,8 @@ test('ciclo completo: enviar, devolver, corrigir, aceitar e concluir', async () 
   await as(s.owner, reviewItem, a.id, 'rejected', 'Falta a página 2');
   expect((await portal(s.token, portalView)).items[0]).toMatchObject({ status: 'rejected', note: 'Falta a página 2', files: ['extrato.txt'] });
   await send(s.token, a.id, 'extrato.txt', 'dois');
+  await expect(as(s.owner, reviewItem, a.id, 'accepted', '')).rejects.toEqual(status(409)); // antivírus pendente
+  await inspectAll();
   await as(s.owner, reviewItem, a.id, 'accepted', '');
   await as(s.owner, reviewItem, b.id, 'accepted', '');
 
@@ -189,4 +192,20 @@ test('CNPJ, CNPJ alfanumérico e CPF', async () => {
   const { owner } = await newOrg();
   await as(owner, createClient, 'A', { ...contact, taxId: '11222333000181' });
   await expect(as(owner, createClient, 'B', { ...contact, taxId: '11.222.333/0001-81' })).rejects.toEqual(status(409));
+});
+
+test('arquivo infectado do portal é bloqueado e devolvido ao cliente', async () => {
+  const s = await scenario(['Extratos']);
+  await drain(s.id);
+  await send(s.token, s.items[0]!.id, 'extrato.exe', 'MALWARE');
+  await inspectAll();
+  const d = await as(s.owner, requestDetails, s.id);
+  expect(d.items[0]).toMatchObject({ status: 'rejected', note: expect.stringContaining('extrato.exe'), files: [{ scan: 'infected' }] });
+  await expect(as(s.owner, downloadUrl, d.items[0].files[0].id, undefined, true)).rejects.toEqual(status(403));
+  await admin.query("update emails set next_attempt_at = now() where request_id = $1", [s.id]);
+  expect((await drain(s.id)).map((m) => m.text)).toEqual([expect.stringContaining('antivírus bloqueou')]);
+  await send(s.token, s.items[0]!.id, 'extrato.pdf', 'ok');
+  await inspectAll();
+  await as(s.owner, reviewItem, s.items[0]!.id, 'accepted', '');
+  expect((await as(s.owner, requestDetails, s.id)).status).toBe('done');
 });

@@ -44,4 +44,4 @@ await s3.send(new PutBucketCorsCommand({
   Bucket: bucket,
   CORSConfiguration: { CORSRules: [{ AllowedOrigins: [process.env.APP_ORIGIN!], AllowedMethods: ['PUT'], AllowedHeaders: ['*'] }] },
 }));
-console.log('Pronto. Entre com ana@exemplo.com (dona) ou bruno@exemplo.com (membro).');
+console.log('Pronto. Entre com ana@exemplo.com (dona) ou bruno@exemplo.com (membro). O link de acesso aparece em .dev/emails.log.');

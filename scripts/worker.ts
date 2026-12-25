@@ -1,21 +1,22 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
-import { expireNextUpload, hashNextVersion, openNextRoutine, queueReminders, sendNextEmail } from '../lib/jobs.ts';
+import { expireNextUpload, inspectNextVersion, openNextRoutine, purgeExpired, queueReminders, sendNextEmail } from '../lib/jobs.ts';
 
-const pool = new pg.Pool({ connectionString: process.env.WORKER_DATABASE_URL, max: 2 });
-let running = true;
-for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { running = false; });
+// Um laço por tarefa: verificar um arquivo grande não atrasa um email de acesso.
+const JOBS: [(pool: pg.Pool) => Promise<boolean>, idleSeconds: number][] = [
+  [(p) => sendNextEmail(p), 2], [(p) => inspectNextVersion(p), 2], [expireNextUpload, 60],
+  [(p) => openNextRoutine(p), 60], [(p) => queueReminders(p), 60], [purgeExpired, 3600],
+];
+const pool = new pg.Pool({ connectionString: process.env.WORKER_DATABASE_URL, max: JOBS.length });
+pool.on('error', (e) => console.error('conexão ociosa perdida', e.message));
+const stop = new AbortController();
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => stop.abort());
 
 console.log('worker ativo');
-while (running) {
-  let busy = false;
-  for (const job of [hashNextVersion, expireNextUpload, openNextRoutine, queueReminders, sendNextEmail]) {
-    try {
-      busy = (await job(pool)) || busy;
-    } catch (e) {
-      console.error(`${job.name} falhou`, e);
-    }
+await Promise.all(JOBS.map(async ([job, idle]) => {
+  while (!stop.signal.aborted) {
+    const busy = await job(pool).catch((e) => { console.error('tarefa falhou', e); return false; });
+    if (!busy) await sleep(idle * 1000, undefined, { signal: stop.signal }).catch(() => {});
   }
-  if (!busy) await sleep(2000);
-}
+}));
 await pool.end();

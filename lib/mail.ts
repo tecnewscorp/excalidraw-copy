@@ -10,6 +10,32 @@ export type Mail = { id: string; to: string; replyTo: string | null; fromName: s
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const page = (heading: string, body: string, action: string, link: string, footer: string) =>
+  `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:24px;background:#e9efee;color:#14262a;font:16px/1.5 Arial,sans-serif">
+<div style="max-width:560px;margin:0 auto;padding:28px;background:#ffffff">
+<p style="margin:0 0 20px;font-weight:bold;color:#17424a">${esc(heading)}</p>${body}
+<p style="margin:24px 0"><a href="${esc(link)}" style="display:inline-block;padding:12px 20px;background:#17424a;color:#ffffff;text-decoration:none">${esc(action)}</a></p>
+<p style="font-size:13px;color:#4d6367">${esc(footer)}</p>
+</div></body></html>`;
+
+export function renderLogin(name: string, link: string) {
+  const lead = 'Use o botão abaixo para entrar no Acervo. Ele vale por 15 minutos e só funciona uma vez.';
+  const footer = 'Se você não pediu este acesso, ignore este email.';
+  return {
+    subject: 'Seu acesso ao Acervo', text: [`Olá, ${name}.`, lead, link, footer].join('\n\n'),
+    html: page('Acervo', `<p>Olá, ${esc(name)}.</p><p>${lead}</p>`, 'Entrar no Acervo', link, footer),
+  };
+}
+
+export function renderInvite(i: { name: string; office: string; inviter: string | null }, link: string) {
+  const lead = `${i.inviter ? `${i.inviter} convidou você` : 'Você foi convidado'} para trabalhar com os documentos de ${i.office} no Acervo.`;
+  const footer = 'O convite vale por 7 dias. Se você não esperava por ele, ignore este email.';
+  return {
+    subject: `Convite para a equipe de ${i.office}`.replace(/[\r\n]+/g, ' '), text: [`Olá, ${i.name}.`, lead, link, footer].join('\n\n'),
+    html: page(i.office, `<p>Olá, ${esc(i.name)}.</p><p>${esc(lead)}</p>`, 'Aceitar convite', link, footer),
+  };
+}
+
 export function renderMail(d: MailData) {
   const what = `${d.title} de ${formatPeriod(d.period)}`;
   const due = formatDay(d.due);
@@ -24,15 +50,8 @@ export function renderMail(d: MailData) {
   const how = 'Envie pelo link abaixo, sem senha. Se algo não existiu no mês, basta marcar.';
   const privacy = 'O link é pessoal. Quem tiver acesso a ele pode enviar documentos em seu nome.';
   const text = [`Olá, ${d.contactName}.`, lead, d.items.map((i) => `* ${i.label}${i.note ? `: ${i.note}` : ''}`).join('\n'), how, d.link, d.office, privacy].join('\n\n');
-  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:24px;background:#e9efee;color:#14262a;font:16px/1.5 Arial,sans-serif">
-<div style="max-width:560px;margin:0 auto;padding:28px;background:#ffffff">
-<p style="margin:0 0 20px;font-weight:bold;color:#17424a">${esc(d.office)}</p>
-<p>Olá, ${esc(d.contactName)}.</p><p>${esc(lead)}</p>
-<ul style="padding-left:20px">${d.items.map((i) => `<li style="margin:6px 0">${esc(i.label)}${i.note ? `<br><span style="color:#a3221f">${esc(i.note)}</span>` : ''}</li>`).join('')}</ul>
-<p>${esc(how)}</p>
-<p style="margin:24px 0"><a href="${esc(d.link)}" style="display:inline-block;padding:12px 20px;background:#17424a;color:#ffffff;text-decoration:none">Enviar documentos</a></p>
-<p style="font-size:13px;color:#4d6367">${esc(d.client)}. ${esc(privacy)}</p>
-</div></body></html>`;
+  const list = `<ul style="padding-left:20px">${d.items.map((i) => `<li style="margin:6px 0">${esc(i.label)}${i.note ? `<br><span style="color:#a3221f">${esc(i.note)}</span>` : ''}</li>`).join('')}</ul>`;
+  const html = page(d.office, `<p>Olá, ${esc(d.contactName)}.</p><p>${esc(lead)}</p>${list}<p>${esc(how)}</p>`, 'Enviar documentos', d.link, `${d.client}. ${privacy}`);
   return { subject: `${subject} (${d.client})`.replace(/[\r\n]+/g, ' '), html, text };
 }
 

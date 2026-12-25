@@ -24,7 +24,7 @@ button.primary:hover, .button.primary:hover { background: #0f3037; }
 .shell { display: grid; grid-template-columns: minmax(0, 1fr); }
 .shell.with-card { grid-template-columns: minmax(0, 1fr) 25rem; }
 .top { background: var(--steel); color: #fff; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1rem; padding: .75rem 1.5rem 0; }
-.top > * { margin-bottom: .5rem; } .top > span, .brand { padding-block: .4rem; }
+.top > * { margin-bottom: .5rem; } .top > button, .top > .team { padding-block: .4rem; min-height: 0; } .top > span, .brand { padding-block: .4rem; }
 .brand { font-size: 1.25rem; line-height: 1.5rem; } .org { color: var(--steel-light); }
 /* Abas de pasta suspensa, presas à mesa. */
 .top nav { display: flex; gap: .25rem; margin: 0 auto 0 1rem; }
@@ -72,7 +72,12 @@ tr[aria-selected=true] td { background: #dfeae9; }
 .login { max-width: 24rem; margin: 18vh auto 0; padding: 1.5rem; }
 .login h1 { font-size: 2.5rem; margin-bottom: 1.5rem; color: var(--steel); }
 .login form { display: grid; gap: .6rem; } .login input { min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #7d9797; border-radius: 4px; background: var(--sheet); }
-.login button { justify-content: center; }
+.login button { justify-content: center; } .login > p, .login > div p { margin-bottom: 1rem; overflow-wrap: anywhere; } .login > button { width: 100%; }
+.login a, .login .link { color: var(--steel); text-decoration: underline; text-underline-offset: .2em; } .login .link { padding: 0; }
+
+.top .team { display: inline-flex; align-items: center; line-height: 1.5; color: inherit; min-height: 2.5rem; padding: .4rem .5rem; text-underline-offset: .2em; } .top .team:not(:hover, [aria-current]) { text-decoration: none; }
+.org-switch { min-height: 2.5rem; max-width: 16rem; background: transparent; color: #fff; border: 1px solid #7d9b9f; border-radius: 4px; padding-inline: .5rem; } .org-switch option { color: var(--ink); }
+.actions select { min-height: 2.5rem; border: 1px solid #9db4b4; border-radius: 4px; padding-inline: .5rem; } .actions .fixed { border: 0; align-self: center; }
 
 /* Solicitações */
 .page { padding: 1.75rem 1.5rem 4rem; max-width: 72rem; }

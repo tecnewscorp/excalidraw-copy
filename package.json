@@ -13,6 +13,7 @@
     "test": "vitest run",
     "db:migrate": "node --env-file=.env scripts/migrate.ts",
     "dev:setup": "node --env-file=.env scripts/dev-setup.ts",
+    "org:create": "node --env-file=.env scripts/org-create.ts",
     "worker": "node --env-file=.env scripts/worker.ts"
   },
   "dependencies": {

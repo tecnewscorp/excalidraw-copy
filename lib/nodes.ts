@@ -38,7 +38,7 @@ export async function requireDestination(tx: Tx, parentId: string | null) {
 }
 
 const LIST = `select n.id, n.parent_id as "parentId", n.kind, n.name, n.updated_at as "updatedAt",
-  n.deleted_at as "deletedAt", v.size, v.number as version, v.sha256, a.level
+  n.deleted_at as "deletedAt", v.size, v.number as version, v.sha256, v.scan, a.level
   from nodes n left join versions v on v.id = n.current_version_id, node_access(n.id) a`;
 
 export async function listFolder(tx: Tx, parentId: string | null) {
@@ -125,7 +125,7 @@ export async function restore(tx: Tx, id: string) {
 
 export async function details(tx: Tx, id: string) {
   const node = await requireNode(tx, id, VIEWER);
-  const versions = await tx.q(`select v.id, v.number, v.size, v.sha256, v.created_at as "createdAt", coalesce(u.name, c.name) as author
+  const versions = await tx.q(`select v.id, v.number, v.size, v.sha256, v.scan, v.created_at as "createdAt", coalesce(u.name, c.name) as author
     from versions v left join users u on u.id = v.created_by left join clients c on c.id = v.client_id where v.node_id = $1 order by v.number desc`, [id]);
   const result = { id, name: node.name, kind: node.kind, level: node.level, versions: versions.rows };
   if (node.level < MANAGER) return { ...result, people: null, events: null };
@@ -133,7 +133,7 @@ export async function details(tx: Tx, id: string) {
   const people = await tx.q(`select u.id, u.name, u.email, m.role, coalesce(g.level, 0) as level
     from memberships m join users u on u.id = m.user_id
     left join grants g on g.user_id = m.user_id and g.node_id = $1 order by lower(u.name)`, [id]);
-  const events = await tx.q(`select e.id, e.type, e.data, e.created_at as "createdAt", coalesce(u.name, c.name) as actor
+  const events = await tx.q(`select e.id, e.type, e.data, e.created_at as "createdAt", coalesce(u.name, c.name, case when e.actor_id is not null then 'Pessoa removida' end) as actor
     from events e left join users u on u.id = e.actor_id left join clients c on c.id = e.client_id where e.node_id = $1 order by e.id desc limit 50`, [id]);
   return { ...result, people: people.rows, events: events.rows };
 }

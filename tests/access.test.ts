@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { pool, withTenant } from '../lib/db.ts';
 import { createFolder, details, listFolder, listTrash, move, rename, restore, setGrant, trash } from '../lib/nodes.ts';
-import { seal, unseal } from '../lib/session.ts';
 import { admin, as, newOrg } from './helpers.ts';
 
 const status = (s: number) => expect.objectContaining({ status: s });
@@ -116,14 +115,4 @@ test('nomes repetidos ou inválidos são recusados', async () => {
   for (const n of ['', '  ', '..', 'a/b', 'a\\b', 'a\nb', 'x'.repeat(256)]) {
     await expect(as(owner, createFolder, null, n), n).rejects.toEqual(status(400));
   }
-});
-
-test('sessão adulterada ou vencida não vale', () => {
-  const s = { userId: 'u', orgId: 'o' };
-  const t = seal(s);
-  expect(unseal(t)).toEqual(s);
-  const forged = Buffer.from(JSON.stringify({ userId: 'u', orgId: 'outra', exp: 9e15 })).toString('base64url');
-  expect(unseal(`${forged}.${t.split('.')[1]}`)).toBeNull();
-  expect(unseal(seal(s, Date.now() - 13 * 3600_000))).toBeNull();
-  expect(unseal('lixo')).toBeNull();
 });

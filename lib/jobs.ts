@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
-import { deliver, PermanentMailError, renderMail, type Mail } from './mail.ts';
+import { openScanner, type Scanner, type Verdict } from './antivirus.ts';
+import { deliver, PermanentMailError, renderInvite, renderLogin, renderMail, type Mail, type MailKind } from './mail.ts';
 import { openRequest } from './open-request.ts';
 import './pgtypes.ts';
-import { portalUrl } from './portal-token.ts';
+import { signedUrl } from './signed-link.ts';
 import { discard, readObject } from './storage.ts';
 
 async function inTx<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>) {
@@ -21,26 +22,48 @@ async function inTx<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>) {
   }
 }
 
-/** Calcula no servidor o SHA 256 de uma versão pendente. Devolve false se não havia trabalho. */
-export function hashNextVersion(pool: pg.Pool) {
+/** Lê uma versão nova uma única vez para calcular o SHA 256 e passar pelo antivírus. */
+export function inspectNextVersion(pool: pg.Pool, scanner: (size: number) => Scanner = openScanner) {
   return inTx(pool, async (c) => {
-    const { rows } = await c.query(`select id, org_id, node_id, number, storage_key from versions
-      where sha256 is null and hash_attempts < 10 order by hash_attempts, created_at limit 1 for update skip locked`);
+    const { rows } = await c.query(`select v.id, v.org_id, v.node_id, v.number, v.storage_key, v.size, v.sha256, n.name
+      from versions v join nodes n on n.id = v.node_id
+      where v.scan = 'pending' and v.inspect_after <= now() order by v.inspect_after limit 1 for update of v skip locked`);
     const v = rows[0];
     if (!v) return false;
-    let sha256: string;
+    let sha256: string, verdict: Verdict;
     try {
       const hash = createHash('sha256');
-      for await (const chunk of await readObject(v.storage_key)) hash.update(chunk);
+      const scan = scanner(v.size);
+      for await (const chunk of await readObject(v.storage_key)) {
+        hash.update(chunk);
+        await scan.write(chunk);
+      }
+      verdict = await scan.end();
       sha256 = hash.digest('hex');
+      if (v.sha256 && v.sha256 !== sha256) throw new Error('conteúdo difere do hash registrado');
     } catch (e) {
-      console.error(`hash falhou para a versão ${v.id}`, e);
-      await c.query('update versions set hash_attempts = hash_attempts + 1 where id = $1', [v.id]);
+      // O arquivo continua bloqueado até uma verificação dar certo.
+      console.error(`verificação falhou para a versão ${v.id}`, e instanceof Error ? e.message : e);
+      await c.query(`update versions set hash_attempts = hash_attempts + 1,
+        inspect_after = now() + least(power(2, least(hash_attempts, 10)), 60) * interval '1 minute' where id = $1`, [v.id]);
       return true;
     }
-    await c.query('update versions set sha256 = $2, hashed_at = now() where id = $1', [v.id, sha256]);
-    await c.query("insert into events (org_id, node_id, type, data) values ($1, $2, 'version.hashed', $3)",
-      [v.org_id, v.node_id, { version: v.number, sha256 }]);
+    await c.query('update versions set sha256 = $2, hashed_at = coalesce(hashed_at, now()), scan = $3, scan_detail = $4 where id = $1',
+      [v.id, sha256, verdict.status, verdict.detail]);
+    const log = (type: string, data: object) =>
+      c.query('insert into events (org_id, node_id, type, data) values ($1, $2, $3, $4)', [v.org_id, v.node_id, type, { version: v.number, ...data }]);
+    if (!v.sha256) await log('version.hashed', { sha256 });
+    if (verdict.status === 'infected') {
+      await log('version.infected', { signature: verdict.detail });
+      // Veio do portal: devolve o documento e avisa o cliente.
+      const item = await c.query(`update request_items i set status = 'rejected', note = $2
+        from item_files f, requests r where f.node_id = $1 and i.id = f.item_id and r.id = i.request_id and r.status = 'open' and i.status = 'sent'
+        returning i.request_id`, [v.node_id, `O antivírus bloqueou "${v.name}". Envie uma cópia segura do documento.`]);
+      if (item.rows[0]) {
+        await c.query(`insert into emails (org_id, request_id, kind, next_attempt_at) values ($1, $2, 'rejected', now() + interval '10 minutes')
+          on conflict do nothing`, [v.org_id, item.rows[0].request_id]);
+      }
+    }
     return true;
   });
 }
@@ -95,30 +118,51 @@ export function queueReminders(pool: pg.Pool, now = new Date()) {
   });
 }
 
+/** Monta o email no momento do envio. Devolve null se ele perdeu o sentido. */
+async function compose(c: pg.PoolClient, e: { id: string; kind: string; request_id: string | null; login_id: string | null; invite_id: string | null }): Promise<Mail | null> {
+  if (e.login_id) {
+    const { rows: [l] } = await c.query(`select u.name, u.email from login_links l join users u on u.id = l.user_id
+      where l.id = $1 and l.used_at is null and l.expires_at > now()`, [e.login_id]);
+    return l ? { id: e.id, to: l.email, replyTo: null, fromName: 'Acervo', ...renderLogin(l.name, signedUrl('login', e.login_id)) } : null;
+  }
+  if (e.invite_id) {
+    const { rows: [i] } = await c.query(`select i.name, i.email, o.name as office, u.name as inviter, u.email as reply_to
+      from invites i join organizations o on o.id = i.org_id left join users u on u.id = i.created_by
+      where i.id = $1 and i.accepted_at is null and i.expires_at > now()`, [e.invite_id]);
+    return i ? { id: e.id, to: i.email, replyTo: i.reply_to, fromName: i.office, ...renderInvite(i, signedUrl('invite', e.invite_id)) } : null;
+  }
+  const { rows: [r] } = await c.query(`select r.title, r.period, r.due, r.status, r.link_version, is_trashed(r.folder_id) as trashed,
+      o.name as office, c.name as client, c.contact_name, c.contact_email, u.email as reply_to
+    from requests r join clients c on c.id = r.client_id join organizations o on o.id = r.org_id
+      left join memberships m on m.org_id = r.org_id and m.user_id = r.owner_id left join users u on u.id = m.user_id
+    where r.id = $1`, [e.request_id]);
+  // Só cita o que ainda falta.
+  const items = await c.query('select label, note from request_items where request_id = $1 and status = any($2) order by position',
+    [e.request_id, e.kind === 'rejected' ? ['rejected'] : ['pending', 'rejected']]);
+  if (r.status !== 'open' || r.trashed || !items.rowCount) return null;
+  return {
+    id: e.id, to: r.contact_email, replyTo: r.reply_to, fromName: r.office,
+    ...renderMail({
+      kind: e.kind as MailKind, office: r.office, client: r.client, contactName: r.contact_name, title: r.title,
+      period: r.period, due: r.due, items: items.rows, link: signedUrl('portal', e.request_id!, r.link_version),
+    }),
+  };
+}
+
 export function sendNextEmail(pool: pg.Pool, send: (m: Mail) => Promise<void> = deliver) {
   return inTx(pool, async (c) => {
-    const { rows } = await c.query(`select e.id, e.kind, e.attempts, e.request_id, r.title, r.period, r.due, r.status, r.link_version, is_trashed(r.folder_id) as trashed,
-        o.name as office, c.name as client, c.contact_name, c.contact_email, u.email as reply_to
-      from emails e join requests r on r.id = e.request_id join clients c on c.id = r.client_id
-        join organizations o on o.id = r.org_id left join users u on u.id = r.owner_id
-      where e.status = 'queued' and e.next_attempt_at <= now() order by e.next_attempt_at limit 1 for update of e skip locked`);
+    // Quem espera para entrar passa na frente dos lembretes.
+    const { rows } = await c.query(`select id, kind, attempts, request_id, login_id, invite_id from emails
+      where status = 'queued' and next_attempt_at <= now() order by login_id is null, next_attempt_at limit 1 for update skip locked`);
     const e = rows[0];
     if (!e) return false;
-    // Só cita o que ainda falta no momento do envio.
-    const items = await c.query('select label, note from request_items where request_id = $1 and status = any($2) order by position',
-      [e.request_id, e.kind === 'rejected' ? ['rejected'] : ['pending', 'rejected']]);
-    if (e.status !== 'open' || e.trashed || !items.rowCount) {
+    const mail = await compose(c, e);
+    if (!mail) {
       await c.query("update emails set status = 'skipped' where id = $1", [e.id]);
       return true;
     }
     try {
-      await send({
-        id: e.id, to: e.contact_email, replyTo: e.reply_to, fromName: e.office,
-        ...renderMail({
-          kind: e.kind, office: e.office, client: e.client, contactName: e.contact_name, title: e.title,
-          period: e.period, due: e.due, items: items.rows, link: portalUrl(e.request_id, e.link_version),
-        }),
-      });
+      await send(mail);
       await c.query("update emails set status = 'sent', sent_at = now() where id = $1", [e.id]);
     } catch (err) {
       console.error(`email ${e.id} falhou`, err instanceof Error ? err.message : err);
@@ -128,4 +172,10 @@ export function sendNextEmail(pool: pg.Pool, send: (m: Mail) => Promise<void> = 
     }
     return true;
   });
+}
+
+export async function purgeExpired(pool: pg.Pool) {
+  await pool.query("delete from sessions where expires_at < now()");
+  await pool.query("delete from login_links where expires_at < now() - interval '1 day'");
+  return false;
 }

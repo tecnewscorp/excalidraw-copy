@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { inspectNextVersion } from '../lib/jobs.ts';
+import type { Scanner } from '../lib/antivirus.ts';
 import { withTenant, type Role, type Session, type Tx } from '../lib/db.ts';
 import { beginUpload, completeUpload } from '../lib/uploads.ts';
 
@@ -35,3 +37,13 @@ export async function upload(s: Session, parentId: string | null, name: string, 
   await putParts(plan, body);
   return as(s, completeUpload, plan.id);
 }
+
+/** Antivírus de teste: acusa qualquer conteúdo com a palavra MALWARE. */
+export function fakeScanner(): Scanner {
+  let text = '';
+  return {
+    write: async (c) => { text += Buffer.from(c).toString('latin1'); },
+    end: async () => (text.includes('MALWARE') ? { status: 'infected', detail: 'Teste' } : { status: 'clean', detail: null }),
+  };
+}
+export async function inspectAll(scanner: (size: number) => Scanner = fakeScanner) { while (await inspectNextVersion(workerPool, scanner)); }

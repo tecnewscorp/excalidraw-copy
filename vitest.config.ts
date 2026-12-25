@@ -8,4 +8,4 @@ for (const k of ['DATABASE_ADMIN_URL', 'DATABASE_URL', 'WORKER_DATABASE_URL']) {
   process.env[k] = u.href;
 }
 
-export default defineConfig({ test: { globalSetup: './tests/setup.ts', testTimeout: 30_000 } });
+export default defineConfig({ test: { globalSetup: './tests/setup.ts', testTimeout: 30_000, fileParallelism: false } });

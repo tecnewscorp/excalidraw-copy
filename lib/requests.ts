@@ -2,7 +2,7 @@ import { isUniqueViolation, record, type Tx } from './db.ts';
 import { conflict, invalid, notFound } from './errors.ts';
 import { cleanName, createFolder, EDITOR, requireNode, VIEWER } from './nodes.ts';
 import { openRequest } from './open-request.ts';
-import { portalUrl } from './portal-token.ts';
+import { signedUrl } from './signed-link.ts';
 import { cleanTaxId } from './taxid.ts';
 
 const TODAY = "(now() at time zone 'America/Sao_Paulo')::date";
@@ -116,15 +116,15 @@ export async function setRoutineActive(tx: Tx, id: string, active: boolean) {
 export async function requestDetails(tx: Tx, id: string) {
   const { request: r, client } = await requireRequest(tx, id, VIEWER);
   const items = await tx.q(`select i.id, i.label, i.status, i.note,
-    coalesce((select json_agg(json_build_object('id', n.id, 'name', n.name) order by f.created_at)
-      from item_files f join nodes n on n.id = f.node_id where f.item_id = i.id and n.deleted_at is null), '[]') as files
+    coalesce((select json_agg(json_build_object('id', n.id, 'name', n.name, 'scan', v.scan) order by f.created_at)
+      from item_files f join nodes n on n.id = f.node_id join versions v on v.id = n.current_version_id where f.item_id = i.id and n.deleted_at is null), '[]') as files
     from request_items i where i.request_id = $1 order by i.position`, [id]);
   const emails = await tx.q('select id, kind, status, coalesce(sent_at, next_attempt_at) as at from emails where request_id = $1 order by created_at desc', [id]);
   return {
     id, title: r.title, period: r.period, due: r.due, status: r.status, folderId: r.folder_id,
     client: { id: client.id, name: client.name, contactName: client.contact_name, contactEmail: client.contact_email },
     level: client.level, items: items.rows, emails: emails.rows,
-    link: client.level >= EDITOR && r.status !== 'cancelled' ? portalUrl(id, r.link_version) : null,
+    link: client.level >= EDITOR && r.status !== 'cancelled' ? signedUrl('portal', id, r.link_version) : null,
   };
 }
 
@@ -134,6 +134,11 @@ export async function reviewItem(tx: Tx, itemId: string, status: 'accepted' | 'r
   const { request } = await requireRequest(tx, found.rows[0].request_id, EDITOR, true);
   if (request.status === 'cancelled') throw conflict('Esta solicitação foi cancelada.');
   if (status === 'rejected' && !note) throw invalid('Explique ao cliente o que precisa ser corrigido.');
+  if (status === 'accepted') {
+    const waiting = await tx.q(`select 1 from item_files f join nodes n on n.id = f.node_id join versions v on v.id = n.current_version_id
+      where f.item_id = $1 and n.deleted_at is null and v.scan = 'pending' limit 1`, [itemId]);
+    if (waiting.rowCount) throw conflict('O antivírus ainda está verificando os arquivos. Aguarde alguns instantes.');
+  }
   const item = await tx.q('update request_items set status = $2, note = $3 where id = $1 returning label', [itemId, status, status === 'rejected' ? note : null]);
   await record(tx, status === 'accepted' ? 'item.accepted' : 'item.rejected', request.folder_id, { item: item.rows[0].label });
 

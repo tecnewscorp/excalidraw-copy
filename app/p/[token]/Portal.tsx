@@ -24,6 +24,8 @@ function ItemBox({ item, base, open, refresh }: { item: Item; base: string; open
     } catch (e) { setError((e as Error).message); }
     setSending(null);
     await refresh();
+    // O antivírus roda depois do envio: mostra um eventual bloqueio sem precisar recarregar.
+    for (const seconds of [5, 20]) setTimeout(() => void refresh(), seconds * 1000);
   };
 
   return (

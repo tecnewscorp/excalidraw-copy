@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isUniqueViolation, record, type Tx } from './db.ts';
 import type { Query } from './pgtypes.ts';
-import { conflict, invalid, notFound } from './errors.ts';
+import { AppError, conflict, invalid, notFound } from './errors.ts';
 import { cleanName, requireDestination, requireNode, VIEWER } from './nodes.ts';
 import { discard, finishMultipart, listParts, objectSize, signDownload, signPart, startMultipart } from './storage.ts';
 
@@ -122,13 +122,18 @@ export async function abortUpload(tx: Tx, id: string) {
   await tx.q("update uploads set status = 'aborted' where id = $1", [id]);
 }
 
-export async function downloadUrl(tx: Tx, nodeId: string, number?: number) {
+/** Só libera o que o antivírus aprovou. Arquivo não verificável exige confirmação de quem baixa. */
+export async function downloadUrl(tx: Tx, nodeId: string, number?: number, confirmed = false) {
   const node = await requireNode(tx, nodeId, VIEWER);
   const { rows } = await tx.q(number
-    ? 'select storage_key, number from versions where node_id = $1 and number = $2'
-    : 'select v.storage_key, v.number from versions v join nodes n on n.current_version_id = v.id where n.id = $1',
+    ? 'select storage_key, number, scan from versions where node_id = $1 and number = $2'
+    : 'select v.storage_key, v.number, v.scan from versions v join nodes n on n.current_version_id = v.id where n.id = $1',
     number ? [nodeId, number] : [nodeId]);
   if (!rows[0]) throw notFound();
-  await record(tx, 'file.downloaded', nodeId, { version: rows[0].number });
+  const { scan } = rows[0];
+  if (scan === 'pending') throw conflict('O antivírus ainda está verificando este arquivo. Tente em instantes.');
+  if (scan === 'infected') throw new AppError(403, 'Arquivo bloqueado pelo antivírus.');
+  if (scan === 'unscanned' && !confirmed) throw conflict('Este arquivo não pôde ser verificado. Confirme o download na ficha do documento.');
+  await record(tx, 'file.downloaded', nodeId, { version: rows[0].number, ...(scan === 'unscanned' && { unscanned: true }) });
   return signDownload(rows[0].storage_key, node.name);
 }

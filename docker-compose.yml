@@ -9,4 +9,13 @@ services:
     command: server -s3 -dir=/data -s3.config=/etc/seaweedfs/s3.json
     ports: ["127.0.0.1:8333:8333"]
     volumes: ["storage:/data", "./scripts/s3.dev.json:/etc/seaweedfs/s3.json:ro"]
-volumes: { db: {}, storage: {} }
+  antivirus:
+    image: clamav/clamav:1.4
+    ports: ["127.0.0.1:3310:3310"]
+    environment:
+      CLAMD_CONF_StreamMaxLength: 600M
+      CLAMD_CONF_MaxFileSize: 600M
+      CLAMD_CONF_MaxScanSize: 600M
+      CLAMD_CONF_AlertExceedsMax: "yes"
+    volumes: ["antivirus:/var/lib/clamav"]
+volumes: { db: {}, storage: {}, antivirus: {} }
