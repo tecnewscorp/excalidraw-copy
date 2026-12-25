@@ -2,6 +2,15 @@
 
 SaaS B2B de gestão documental: pastas, permissões, versões, integridade e histórico.
 
+## Solicitações de documentos
+
+1. O escritório cadastra o cliente e pede documentos uma vez ou todo mês, a partir de um checklist editável.
+2. O cliente recebe um link por email, sem senha. Envia arquivos ou informa que não houve no mês.
+3. O escritório aceita ou devolve com o motivo. Com tudo aceito, a solicitação se conclui.
+4. O worker abre as rotinas no dia 1, cobra em dias úteis das 8h às 18h (3 dias antes, no dia, 2 e 7 dias depois) e envia os emails.
+
+Em desenvolvimento os emails ficam em `.dev/emails.log`. Para enviar de verdade: `MAIL_MODE=resend`, `RESEND_API_KEY` e `MAIL_FROM` em domínio verificado no Resend.
+
 ## Rodar localmente
 
 Requer Node 22.18 ou mais novo e Docker.
@@ -27,9 +36,13 @@ Entre com `ana@exemplo.com` (dona) ou `bruno@exemplo.com` (membro).
 5. **Permissão por herança.** Vale a maior concessão entre o item e seus ancestrais. Não há negação explícita.
 6. **Mover exige gestor**, porque muda quem herda acesso.
 
+7. **Portal com papel próprio.** O link público usa `acervo_portal`, que pela RLS só enxerga uma solicitação. Não permite baixar nem sobrescrever arquivos.
+8. **Link derivado, não guardado.** É assinado com `SESSION_SECRET`; trocar esse segredo invalida todos os links e sessões. "Trocar link" invalida um só.
+9. **Emails em fila transacional**, com chave de idempotência e novas tentativas. O conteúdo é montado no envio, então só cita o que ainda falta.
+
 ## Antes de produção
 
 1. Trocar o login de desenvolvimento por um provedor de identidade (`app/api/session`). Em produção ele fica desligado.
-2. Antivírus antes de liberar downloads.
+2. Antivírus antes de liberar downloads. Bloqueia a abertura do portal a clientes reais.
 3. Backup com teste de restauração e retenção da lixeira.
 4. Limites de uso por organização.

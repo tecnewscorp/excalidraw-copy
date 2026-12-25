@@ -9,9 +9,8 @@ type Sending = { key: number; name: string; ratio: number; error?: string };
 
 let nextKey = 0;
 
-export function Browser({ me }: { me: { name: string; org: string } }) {
-  const [parent, setParent] = useState<string | null>(null);
-  const [inTrash, setInTrash] = useState(false);
+export function Browser({ folder = null, inTrash = false }: { folder?: string | null; inTrash?: boolean }) {
+  const [parent, setParent] = useState<string | null>(folder);
   const [data, setData] = useState<Folder | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -31,9 +30,9 @@ export function Browser({ me }: { me: { name: string; org: string } }) {
   }, [parent, inTrash]);
   useEffect(() => { void load(); }, [load]);
 
-  const go = (id: string | null, trash = false) => {
-    if (id === parent && trash === inTrash) return void load();
-    setData(null); setSelected(null); setError(''); setParent(id); setInTrash(trash);
+  const go = (id: string | null) => {
+    if (id === parent) return void load();
+    setData(null); setSelected(null); setError(''); setParent(id);
   };
   const act = async (fn: () => Promise<unknown>) => {
     setError('');
@@ -52,7 +51,7 @@ export function Browser({ me }: { me: { name: string; org: string } }) {
     for (const { key, file } of jobs) {
       const patch = (p: Partial<Sending>) => setSending((s) => s.map((x) => (x.key === key ? { ...x, ...p } : x)));
       try {
-        await sendFile(file, target, (ratio) => patch({ ratio }));
+        await sendFile(file, { begin: '/api/uploads', base: '/api/uploads', body: { parentId: target } }, (ratio) => patch({ ratio }));
         setSending((s) => s.filter((x) => x.key !== key));
         await loadNow.current();
       } catch (e) { patch({ error: (e as Error).message }); }
@@ -61,17 +60,6 @@ export function Browser({ me }: { me: { name: string; org: string } }) {
 
   return (
     <div className={selected ? 'shell with-card' : 'shell'}>
-      <header className="top">
-        <strong className="brand">Acervo</strong>
-        <span className="org">{me.org}</span>
-        <nav>
-          <button aria-current={!inTrash} onClick={() => go(null)}>Documentos</button>
-          <button aria-current={inTrash} onClick={() => go(null, true)}>Lixeira</button>
-        </nav>
-        <span className="who">{me.name}</span>
-        <button onClick={() => act(async () => { await api('/api/session', 'DELETE'); location.assign('/entrar'); })}>Sair</button>
-      </header>
-
       <main
         className={dragging ? 'files dragging' : 'files'}
         onDragOver={(e) => { if (canWrite) { e.preventDefault(); setDragging(true); } }}

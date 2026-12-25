@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isUniqueViolation, record, type Tx } from './db.ts';
+import type { Query } from './pgtypes.ts';
 import { conflict, invalid, notFound } from './errors.ts';
 import { cleanName, requireDestination, requireNode, VIEWER } from './nodes.ts';
 import { discard, finishMultipart, listParts, objectSize, signDownload, signPart, startMultipart } from './storage.ts';
@@ -7,7 +8,7 @@ import { discard, finishMultipart, listParts, objectSize, signDownload, signPart
 export const PART_SIZE = 8 * 1024 * 1024;
 export const MAX_SIZE = 5 * 1024 ** 3;
 
-type UploadRow = {
+export type UploadRow = {
   id: string; parent_id: string | null; name: string; size: number; mime: string; part_size: number;
   storage_key: string; multipart_id: string; status: 'open' | 'done' | 'aborted'; version_id: string | null;
 };
@@ -24,7 +25,7 @@ async function requireFileSlot(tx: Tx, parentId: string | null, name: string) {
 }
 
 /** Partes que faltam, ou null se o storage já não conhece o envio. */
-async function plan(u: UploadRow) {
+export async function plan(u: UploadRow) {
   const parts = await listParts(u.storage_key, u.multipart_id);
   if (!parts) return null;
   const expected = (n: number) => Math.min(u.part_size, u.size - (n - 1) * u.part_size);
@@ -51,12 +52,31 @@ export async function beginUpload(tx: Tx, input: UploadInput) {
     await tx.q("update uploads set status = 'aborted' where id = $1", [open.rows[0].id]);
   }
 
-  const key = `${tx.session.orgId}/${randomUUID()}`;
-  const multipart = await startMultipart(key, input.mime, name);
-  const { rows } = await tx.q<UploadRow>(`insert into uploads
-    (org_id, user_id, parent_id, name, size, mime, last_modified, part_size, storage_key, multipart_id)
-    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
-    [tx.session.orgId, tx.session.userId, input.parentId, name, input.size, input.mime, input.lastModified, PART_SIZE, key, multipart]);
+  return openUpload(tx.q, tx.session.orgId, { userId: tx.session.userId }, { ...input, name });
+}
+
+/** Fecha o multipart e confere que o conteúdo recebido está completo. */
+export async function receive(u: UploadRow) {
+  let size = await objectSize(u.storage_key);
+  if (size === null) {
+    const parts = await listParts(u.storage_key, u.multipart_id);
+    const total = (parts ?? []).reduce((sum, p) => sum + (p.Size ?? 0), 0);
+    if (!parts || parts.length !== partCount(u) || total !== u.size) throw conflict('O envio está incompleto. Envie o arquivo novamente para continuar.');
+    await finishMultipart(u.storage_key, u.multipart_id, parts);
+    size = await objectSize(u.storage_key);
+  }
+  if (size !== u.size) throw conflict('O tamanho recebido não confere com o arquivo original.');
+}
+
+/** Abre um envio novo no storage e o registra. O dono é um usuário ou um item de solicitação. */
+export async function openUpload(q: Query, orgId: string, owner: { userId: string } | { itemId: string }, input: UploadInput) {
+  const key = `${orgId}/${randomUUID()}`;
+  const multipart = await startMultipart(key, input.mime, input.name);
+  const { rows } = await q<UploadRow>(`insert into uploads
+    (org_id, user_id, item_id, parent_id, name, size, mime, last_modified, part_size, storage_key, multipart_id)
+    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning *`,
+    [orgId, 'userId' in owner ? owner.userId : null, 'itemId' in owner ? owner.itemId : null,
+      input.parentId, input.name, input.size, input.mime, input.lastModified, PART_SIZE, key, multipart]);
   return (await plan(rows[0]!))!;
 }
 
@@ -72,15 +92,7 @@ export async function completeUpload(tx: Tx, id: string) {
   // O acesso pode ter sido revogado durante o envio.
   let nodeId = await requireFileSlot(tx, u.parent_id, u.name);
 
-  let size = await objectSize(u.storage_key);
-  if (size === null) {
-    const parts = await listParts(u.storage_key, u.multipart_id);
-    const total = (parts ?? []).reduce((sum, p) => sum + (p.Size ?? 0), 0);
-    if (!parts || parts.length !== partCount(u) || total !== u.size) throw conflict('O envio está incompleto. Envie o arquivo novamente para continuar.');
-    await finishMultipart(u.storage_key, u.multipart_id, parts);
-    size = await objectSize(u.storage_key);
-  }
-  if (size !== u.size) throw conflict('O tamanho recebido não confere com o arquivo original.');
+  await receive(u);
 
   const { orgId, userId } = tx.session;
   if (!nodeId) {

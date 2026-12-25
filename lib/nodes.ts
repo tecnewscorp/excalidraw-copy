@@ -125,16 +125,16 @@ export async function restore(tx: Tx, id: string) {
 
 export async function details(tx: Tx, id: string) {
   const node = await requireNode(tx, id, VIEWER);
-  const versions = await tx.q(`select v.id, v.number, v.size, v.sha256, v.created_at as "createdAt", u.name as author
-    from versions v left join users u on u.id = v.created_by where v.node_id = $1 order by v.number desc`, [id]);
+  const versions = await tx.q(`select v.id, v.number, v.size, v.sha256, v.created_at as "createdAt", coalesce(u.name, c.name) as author
+    from versions v left join users u on u.id = v.created_by left join clients c on c.id = v.client_id where v.node_id = $1 order by v.number desc`, [id]);
   const result = { id, name: node.name, kind: node.kind, level: node.level, versions: versions.rows };
   if (node.level < MANAGER) return { ...result, people: null, events: null };
   // Acessos e histórico são só para gestores.
   const people = await tx.q(`select u.id, u.name, u.email, m.role, coalesce(g.level, 0) as level
     from memberships m join users u on u.id = m.user_id
     left join grants g on g.user_id = m.user_id and g.node_id = $1 order by lower(u.name)`, [id]);
-  const events = await tx.q(`select e.id, e.type, e.data, e.created_at as "createdAt", u.name as actor
-    from events e left join users u on u.id = e.actor_id where e.node_id = $1 order by e.id desc limit 50`, [id]);
+  const events = await tx.q(`select e.id, e.type, e.data, e.created_at as "createdAt", coalesce(u.name, c.name) as actor
+    from events e left join users u on u.id = e.actor_id left join clients c on c.id = e.client_id where e.node_id = $1 order by e.id desc limit 50`, [id]);
   return { ...result, people: people.rows, events: events.rows };
 }
 

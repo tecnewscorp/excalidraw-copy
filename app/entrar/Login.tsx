@@ -10,7 +10,7 @@ export function Login() {
       const email = new FormData(e.currentTarget).get('email');
       try {
         await api('/api/session', 'POST', { email });
-        location.assign('/');
+        location.assign('/solicitacoes');
       } catch (err) { setError((err as Error).message); }
     }}>
       <label htmlFor="email">Email</label>

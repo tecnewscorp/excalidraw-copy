@@ -19,6 +19,12 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   'node.trashed': () => 'enviou para a lixeira',
   'node.restored': () => 'restaurou da lixeira',
   'access.changed': () => 'alterou um acesso',
+  'request.opened': (d) => `abriu a solicitação "${d.title}"`,
+  'request.cancelled': () => 'cancelou a solicitação',
+  'request.link_rotated': () => 'trocou o link do cliente',
+  'item.none': (d) => `informou que não houve: ${d.item}`,
+  'item.accepted': (d) => `aceitou: ${d.item}`,
+  'item.rejected': (d) => `devolveu: ${d.item}`,
 };
 
 export function Card({ id, onClose, onChange }: { id: string; onClose: () => void; onChange: () => Promise<void> }) {

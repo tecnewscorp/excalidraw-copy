@@ -6,7 +6,7 @@ export async function api<T = unknown>(url: string, method = 'GET', body?: unkno
     throw new Error('Sem conexão com o servidor. Confira sua internet e tente de novo.');
   }
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && location.pathname !== '/entrar') location.assign('/entrar');
+  if (r.status === 401 && !url.startsWith('/api/portal/') && location.pathname !== '/entrar') location.assign('/entrar');
   if (!r.ok) throw new Error(data.error ?? 'Algo falhou. Tente novamente.');
   return data as T;
 }
@@ -33,9 +33,10 @@ async function putPart(url: string, blob: Blob, onProgress: (sent: number) => vo
 
 type Plan = { id: string; partSize: number; parts: { number: number; url: string }[] };
 
-export async function sendFile(file: File, parentId: string | null, onProgress: (ratio: number) => void) {
-  const plan = await api<Plan>('/api/uploads', 'POST', {
-    parentId, name: file.name, size: file.size, mime: file.type || 'application/octet-stream', lastModified: file.lastModified,
+/** `begin` abre o envio e `base` é o prefixo onde ele é concluído. */
+export async function sendFile(file: File, target: { begin: string; base: string; body?: object }, onProgress: (ratio: number) => void) {
+  const plan = await api<Plan>(target.begin, 'POST', {
+    ...target.body, name: file.name, size: file.size, mime: file.type || 'application/octet-stream', lastModified: file.lastModified,
   });
   const slice = (n: number) => file.slice((n - 1) * plan.partSize, n * plan.partSize);
   const already = file.size - plan.parts.reduce((s, p) => s + slice(p.number).size, 0);
@@ -48,7 +49,7 @@ export async function sendFile(file: File, parentId: string | null, onProgress: 
       await putPart(url, slice(number), (n) => { sent.set(number, n); report(); });
     }
   }));
-  await api(`/api/uploads/${plan.id}/complete`, 'POST');
+  await api(`${target.base}/${plan.id}/complete`, 'POST');
 }
 
 export const formatSize = (n: number) => {

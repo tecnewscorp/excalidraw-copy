@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { withTenant, type Tx } from './db.ts';
+import { withPortal, withTenant, type PortalTx, type Tx } from './db.ts';
 import { AppError, notFound } from './errors.ts';
 import { COOKIE, unseal } from './session.ts';
 
@@ -20,13 +20,26 @@ export const handler = (fn: (req: NextRequest, ctx: Ctx) => Promise<Response>) =
   }
 };
 
+async function readParams(ctx: Ctx) {
+  const params = (await ctx.params) ?? {};
+  for (const [name, value] of Object.entries(params)) if (name !== 'token' && !z.uuid().safeParse(value).success) throw notFound();
+  return params;
+}
+
+/** Rota pública do cliente: o link assinado é a credencial. */
+export const portalRoute = (fn: (tx: PortalTx, req: NextRequest, params: Record<string, string>) => Promise<unknown>) =>
+  handler(async (req, ctx) => {
+    const params = await readParams(ctx);
+    const result = await withPortal(params.token ?? '', (tx) => fn(tx, req, params));
+    return Response.json(result ?? { ok: true }, { headers: { 'cache-control': 'no-store' } });
+  });
+
 /** Rota autenticada: roda inteira dentro do contexto do cliente. */
 export const route = (fn: (tx: Tx, req: NextRequest, params: Record<string, string>) => Promise<unknown>) =>
   handler(async (req, ctx) => {
     const session = unseal(req.cookies.get(COOKIE)?.value);
     if (!session) throw new AppError(401, 'Entre para continuar.');
-    const params = (await ctx.params) ?? {};
-    if (params.id && !z.uuid().safeParse(params.id).success) throw notFound();
+    const params = await readParams(ctx);
     const result = await withTenant(session, (tx) => fn(tx, req, params));
     return result instanceof Response ? result : Response.json(result ?? { ok: true });
   });

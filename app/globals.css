@@ -12,7 +12,7 @@ h2 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
 h3 { font-size: 1rem; margin-bottom: .5rem; }
 button, input, select, .button { font: inherit; color: inherit; }
 button, .button { background: none; border: 1px solid transparent; border-radius: 4px; padding: .4rem .7rem; min-height: 2.5rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
-.actions > *, .row-actions button, .close, .sending button { border-color: #9db4b4; background: var(--sheet); }
+.actions > *, .row-actions button, .close, .sending button, .linkbox button { border-color: #9db4b4; background: var(--sheet); }
 .actions > :hover, .row-actions button:hover, .close:hover { border-color: var(--steel); }
 button.primary, .button.primary { background: var(--steel); border-color: var(--steel); color: #fff; }
 button.primary:hover, .button.primary:hover { background: #0f3037; }
@@ -20,15 +20,17 @@ button.primary:hover, .button.primary:hover { background: #0f3037; }
 .error { color: var(--danger); } .hint { color: var(--muted); font-size: .875rem; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 
-.shell { min-height: 100dvh; display: grid; grid-template: auto 1fr / minmax(0, 1fr); }
+.office { min-height: 100dvh; display: grid; grid-template: auto 1fr / minmax(0, 1fr); }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr); }
 .shell.with-card { grid-template-columns: minmax(0, 1fr) 25rem; }
-.top { grid-column: 1 / -1; background: var(--steel); color: #fff; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1rem; padding: .75rem 1.5rem 0; }
+.top { background: var(--steel); color: #fff; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1rem; padding: .75rem 1.5rem 0; }
 .top > * { margin-bottom: .5rem; } .top > span, .brand { padding-block: .4rem; }
 .brand { font-size: 1.25rem; line-height: 1.5rem; } .org { color: var(--steel-light); }
 /* Abas de pasta suspensa, presas à mesa. */
 .top nav { display: flex; gap: .25rem; margin: 0 auto 0 1rem; }
-.top nav button { border-radius: 8px 8px 0 0; padding-inline: 1.1rem; }
-.top nav button[aria-current=true] { background: var(--desk); color: var(--ink); font-weight: 600; }
+.top nav a { color: inherit; text-decoration: none; border-radius: 8px 8px 0 0; padding: .4rem 1.1rem; min-height: 2.5rem; display: flex; align-items: center; }
+.top nav a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.top nav a[aria-current] { background: var(--desk); color: var(--ink); font-weight: 600; }
 .top :focus-visible { outline-color: #fff; }
 
 .files { padding: 1.75rem 1.5rem 4rem; }
@@ -72,9 +74,44 @@ tr[aria-selected=true] td { background: #dfeae9; }
 .login form { display: grid; gap: .6rem; } .login input { min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #7d9797; border-radius: 4px; background: var(--sheet); }
 .login button { justify-content: center; }
 
+/* Solicitações */
+.page { padding: 1.75rem 1.5rem 4rem; max-width: 72rem; }
+.page h2 { margin: 2rem 0 .75rem; } .page a, .portal a { color: var(--steel); text-underline-offset: .2em; }
+.page .lead { color: var(--muted); }
+td a.strong { font-weight: 600; }
+td .sub { display: block; color: var(--muted); font-size: .875rem; }
+.late { color: var(--danger); font-weight: 600; }
+/* Uma lacuna por documento: vazia, preenchida para conferir, ou carimbada. */
+.slots { display: flex; flex-wrap: wrap; gap: 3px; } .slots i { width: .7rem; height: 1rem; border: 1.5px solid #7d9797; border-radius: 1px; }
+.slots i.review { background: #7d9797; } .slots i.accepted { background: var(--stamp); border-color: var(--stamp); }
+.form { display: grid; gap: 1rem; background: var(--sheet); padding: 1.25rem; max-width: 44rem; }
+.form .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.form label, .form .field { display: grid; gap: .3rem; font-weight: 500; }
+.form input:not([type=radio]), .form select, .form textarea, .review textarea { font: inherit; width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #7d9797; border-radius: 4px; background: var(--sheet); color: inherit; }
+.form fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; } .form legend { font-weight: 500; }
+.form fieldset label { display: flex; align-items: center; gap: .5rem; min-height: 2.5rem; font-weight: 400; } .form fieldset input { width: 1.15rem; height: 1.15rem; accent-color: var(--steel); }
+.rows { background: var(--sheet); } .rows > li { padding: .9rem 1rem; border-bottom: 1px solid var(--steel-light); }
+.review { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1.5rem; align-items: start; }
+.review form { grid-column: 1 / -1; display: grid; gap: .5rem; max-width: 36rem; } .review .filelist { overflow-wrap: anywhere; }
+.review strong { font-weight: 600; } .review p { color: var(--muted); } .review p.error { color: var(--danger); }
+.actions .accepted-mark { color: var(--stamp); font-weight: 650; border: 2px solid var(--stamp); border-radius: 3px; padding: .2rem .55rem; align-self: center; }
+.linkbox { display: flex; flex-wrap: wrap; gap: .5rem; } .linkbox input { flex: 1 1 18rem; min-height: 2.5rem; padding: .4rem .7rem; border: 1px solid #9db4b4; border-radius: 4px; background: var(--sheet); }
+
+/* Portal do cliente: feito para o celular de quem não usa o sistema todo dia. */
+.portal { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; font-size: 1.0625rem; }
+.portal .office-name { color: var(--steel); font-weight: 650; margin-bottom: 1.75rem; }
+.portal h1 { font-size: 1.75rem; margin-bottom: .5rem; } .portal .lead { margin-bottom: 1.75rem; color: var(--muted); }
+.portal li.item-box { background: var(--sheet); padding: 1.1rem; margin-bottom: .75rem; display: grid; gap: .75rem; }
+.portal li.item-box.dropping { outline: 3px solid var(--steel); }
+.portal .item-box h2 { font-size: 1.125rem; } .portal .item-box button { min-height: 2.75rem; }
+.portal .files-sent { color: var(--muted); font-size: 1rem; overflow-wrap: anywhere; } .portal progress { width: 100%; accent-color: var(--steel); }
+.portal .done { color: var(--stamp); font-weight: 600; }
+
 @media (max-width: 52rem) {
   .shell.with-card { grid-template-columns: minmax(0, 1fr); }
   .card { position: fixed; inset: 0; overflow: auto; border: 0; z-index: 1; }
   .wide, .org, .who { display: none; }
-  .top, .files { padding-inline: 1rem; } .top nav { margin-left: 0; } .top nav button { padding-inline: .7rem; }
+  .top, .files { padding-inline: 1rem; } .top nav { order: 1; margin: 0; width: 100%; } .top nav { justify-content: space-between; gap: 0; } .top nav a { padding-inline: .5rem; font-size: .9375rem; } .brand { margin-right: auto; }
+  .form .pair { grid-template-columns: 1fr; }
+  .review { grid-template-columns: 1fr; }
 }
