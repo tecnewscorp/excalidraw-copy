@@ -16,18 +16,17 @@ Em desenvolvimento os emails ficam em `.dev/emails.log`. Para enviar de verdade:
 Requer Node 22.18 ou mais novo e Docker.
 
 ```bash
-cp .env.example .env   # troque SESSION_SECRET
-docker compose up -d
 npm install
-npm run dev:setup      # banco, bucket e dados de exemplo
+docker compose up -d db storage
+npm run dev:setup      # .env, banco, bucket e dados de exemplo
 npm run dev            # http://localhost:3000
 npm run worker         # em outro terminal
 npm test
 ```
 
-Entre com `ana@exemplo.com` (dona) ou `bruno@exemplo.com` (membro). O link de acesso aparece em `.dev/emails.log`, com o worker ativo.
+Entre com `ana@exemplo.com` (dona) ou `bruno@exemplo.com` (membro). O link de acesso aparece no terminal do worker.
 
-O ClamAV baixa a base de assinaturas na primeira execução e usa perto de 2 GB de memória. Sem ele, use `ANTIVIRUS=off`: os downloads passam a pedir confirmação.
+O antivírus começa desligado, e os downloads pedem confirmação. Para ligar, use `ANTIVIRUS=clamav` no `.env` e `docker compose up -d antivirus`: ele baixa a base de assinaturas na primeira execução e usa perto de 2 GB de memória.
 
 ## Abrir um escritório
 

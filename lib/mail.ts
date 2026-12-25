@@ -62,6 +62,7 @@ export async function deliver(m: Mail) {
   if (process.env.MAIL_MODE === 'log') {
     await mkdir('.dev', { recursive: true });
     await appendFile('.dev/emails.log', `Para: ${m.to}\nAssunto: ${m.subject}\n\n${m.text}\n\n==========\n`);
+    console.log(`Email para ${m.to}: ${m.subject}\n${/https?:\S+/.exec(m.text)?.[0] ?? ''}`);
     return;
   }
   if (process.env.MAIL_MODE !== 'resend') throw new Error('Defina MAIL_MODE como log ou resend.');
