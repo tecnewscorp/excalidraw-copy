@@ -52,10 +52,8 @@ npm run org:create -- "Contabilidade Modelo" pessoa@email.com "Nome da pessoa"
 10. **Acesso por link de email, sem senha.** Vale 15 minutos, funciona uma vez e só é gasto no clique de confirmação. Sessões ficam no banco como hash e caem quando a pessoa sai da equipe.
 11. **Antivírus fecha por padrão.** Nenhum arquivo é baixado antes da verificação; se o ClamAV cair, os downloads esperam. Acima de 500 MB, ou compactado demais, exige confirmação de quem baixa.
 
-## Antes de produção
+## Publicar
 
-1. Hospedagem com HTTPS, `NODE_ENV=production` e segredos próprios.
-2. Domínio de envio verificado no Resend. Sem email ninguém entra.
-3. ClamAV com os limites do `docker-compose.yml`, acessível só pela rede interna.
-4. Backup do banco e do storage, com teste de restauração.
-5. Limite de pedidos por IP no proxy, principalmente em `/api/session` e `/api/portal`.
+O passo a passo está em [`deploy/README.md`](deploy/README.md).
+
+O limite de pedidos por IP (`lib/rate-limit.ts`) fica na memória da aplicação. Vale para uma instância só; com mais de uma, leve o contador para um lugar comum.

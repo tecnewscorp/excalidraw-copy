@@ -1,0 +1,10 @@
+.git
+.next
+.dev
+.env
+.env.*
+!.env.example
+deploy
+tests
+node_modules
+*.tsbuildinfo

@@ -1,0 +1,111 @@
+name: acervo
+# Só o Caddy publica portas. Cada serviço recebe apenas os segredos que usa.
+x-app: &app
+  image: acervo
+  build: ..
+  init: true
+  restart: unless-stopped
+  logging: &logging { options: { max-size: 10m, max-file: "5" } }
+x-storage: &storage
+  S3_ENDPOINT: ${S3_ENDPOINT}
+  S3_REGION: ${S3_REGION}
+  S3_BUCKET: ${S3_BUCKET}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+x-origin: &origin
+  APP_ORIGIN: https://${APP_DOMAIN}
+  SESSION_SECRET: ${SESSION_SECRET}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    ports: ["80:80", "443:443"]
+    environment: { APP_DOMAIN: "${APP_DOMAIN}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [web]
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *logging
+    environment: { POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD}", POSTGRES_DB: acervo }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: pg_isready -h 127.0.0.1 -U postgres -d acervo, interval: 5s, retries: 24 }
+
+  provision:
+    <<: *app
+    restart: "no"
+    command: node scripts/provision.ts
+    environment:
+      <<: [*storage, *origin]
+      S3_BACKUP_BUCKET: ${S3_BACKUP_BUCKET}
+      DATABASE_ADMIN_URL: postgres://postgres:${DB_ADMIN_PASSWORD}@db:5432/acervo
+      DATABASE_URL: postgres://acervo_app:${DB_APP_PASSWORD}@db:5432/acervo
+      WORKER_DATABASE_URL: postgres://acervo_worker:${DB_WORKER_PASSWORD}@db:5432/acervo
+    depends_on: { db: { condition: service_healthy } }
+
+  web:
+    <<: *app
+    environment:
+      <<: [*storage, *origin]
+      DATABASE_URL: postgres://acervo_app:${DB_APP_PASSWORD}@db:5432/acervo
+    healthcheck: { test: wget -qO /dev/null http://127.0.0.1:3000/api/health, interval: 15s, start_period: 20s }
+    depends_on: { provision: { condition: service_completed_successfully } }
+
+  worker:
+    <<: *app
+    command: node scripts/worker.ts
+    environment:
+      <<: [*storage, *origin]
+      WORKER_DATABASE_URL: postgres://acervo_worker:${DB_WORKER_PASSWORD}@db:5432/acervo
+      MAIL_MODE: ${MAIL_MODE:-resend}
+      MAIL_FROM: ${MAIL_FROM}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      ANTIVIRUS: ${ANTIVIRUS:-clamav}
+      CLAMAV_HOST: antivirus
+    depends_on: { provision: { condition: service_completed_successfully } }
+
+  antivirus:
+    image: clamav/clamav:1.4
+    platform: linux/amd64
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      CLAMD_CONF_StreamMaxLength: 600M
+      CLAMD_CONF_MaxFileSize: 600M
+      CLAMD_CONF_MaxScanSize: 600M
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      # Recarregar em paralelo dobraria a memória usada pelas assinaturas.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes: ["antivirus:/var/lib/clamav"]
+
+  # Um dump ao iniciar e outro a cada 24 horas; o serviço backup cifra e envia.
+  dump:
+    image: postgres:16
+    restart: unless-stopped
+    init: true
+    logging: *logging
+    user: "1000:1000"
+    environment: { PGHOST: db, PGUSER: postgres, PGDATABASE: acervo, PGPASSWORD: "${DB_ADMIN_PASSWORD}" }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while :; do
+          f=/backup/acervo-$$(date -u +%Y%m%d-%H%M%S).dump
+          if pg_dump -Fc -f /backup/partial; then mv /backup/partial "$$f"; sleep 86400; else sleep 300; fi
+        done
+    volumes: ["backup:/backup"]
+    depends_on: { backup: { condition: service_started }, provision: { condition: service_completed_successfully } }
+
+  backup:
+    <<: *app
+    command: node scripts/backup.ts
+    environment:
+      <<: *storage
+      S3_BACKUP_BUCKET: ${S3_BACKUP_BUCKET}
+      BACKUP_KEY: ${BACKUP_KEY}
+    volumes: ["backup:/backup"]
+
+volumes: { db: {}, caddy: {}, antivirus: {}, backup: {} }

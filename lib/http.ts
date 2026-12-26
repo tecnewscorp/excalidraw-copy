@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { withPortal, withTenant, type PortalTx, type Tx } from './db.ts';
 import { AppError, notFound } from './errors.ts';
+import { overLimit } from './rate-limit.ts';
 import { COOKIE, readSession } from './session.ts';
 
 // Em rotas sem segmento dinâmico o Next não envia params em tempo de execução.
@@ -11,6 +12,7 @@ type Ctx = { params: Promise<Record<string, string>> };
 export const handler = (fn: (req: NextRequest, ctx: Ctx) => Promise<Response>) => async (req: NextRequest, ctx: Ctx) => {
   try {
     if (req.method !== 'GET' && req.headers.get('origin') !== process.env.APP_ORIGIN) throw new AppError(403, 'Origem não autorizada.');
+    if (overLimit(req)) throw new AppError(429, 'Muitas tentativas em pouco tempo. Aguarde alguns minutos.');
     return await fn(req, ctx);
   } catch (e) {
     if (e instanceof AppError) return Response.json({ error: e.message }, { status: e.status });

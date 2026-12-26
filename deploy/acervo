@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Operação do Acervo no servidor. Rode ./acervo sem argumentos para ver os comandos.
+set -euo pipefail
+cd "$(dirname "$0")"
+ENV=.env.production
+# ACERVO_OVERRIDE aponta para um compose extra, usado em ensaios.
+dc() { docker compose --env-file "$ENV" -f compose.yml ${ACERVO_OVERRIDE:+-f "$ACERVO_OVERRIDE"} "$@"; }
+need_env() { [ -f "$ENV" ] || { echo "Rode ./acervo configurar primeiro."; exit 1; }; }
+
+configurar() {
+  [ ! -f "$ENV" ] || { echo "$ENV já existe. Edite o arquivo; apagá-lo inutiliza backups e links já enviados."; exit 1; }
+  ask() { local v=''; while [ -z "$v" ]; do read -rp "$2: " v; done; printf -v "$1" %s "$v"; }
+  secret() { local v=''; while [ -z "$v" ]; do read -rsp "$2 (não aparece na tela): " v; echo; done; printf -v "$1" %s "$v"; }
+  ask domain 'Endereço do Acervo, sem https (ex.: acervo.seudominio.com.br)'
+  ask endpoint 'Endpoint S3 do storage (R2: https://ID_DA_CONTA.r2.cloudflarestorage.com)'
+  ask bucket 'Bucket dos arquivos'
+  ask backup 'Bucket de backup (outro)'
+  ask s3id 'Access Key ID do storage'
+  secret s3key 'Secret Access Key do storage'
+  ask from 'Remetente dos emails (ex.: acervo@mail.seudominio.com.br)'
+  secret resend 'Chave da Resend'
+  [ "$bucket" != "$backup" ] || { echo 'Os dois buckets precisam ser diferentes.'; exit 1; }
+  local v; for v in "$domain" "$endpoint" "$bucket" "$backup" "$s3id" "$s3key" "$from" "$resend"; do
+    [[ $v =~ ^[A-Za-z0-9._:/@+=-]+$ ]] || { echo 'Há espaço ou caractere inesperado em uma das respostas. Nada foi gravado.'; exit 1; }
+  done
+  [[ $domain =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'Informe só o endereço, sem https:// nem barra. Nada foi gravado.'; exit 1; }
+  local region=auto; [[ $endpoint == *r2.cloudflarestorage.com* ]] || ask region 'Região do storage'
+  (umask 077; cat > "$ENV" <<EOF
+APP_DOMAIN=$domain
+S3_ENDPOINT=$endpoint
+S3_REGION=$region
+S3_BUCKET=$bucket
+S3_BACKUP_BUCKET=$backup
+S3_ACCESS_KEY_ID=$s3id
+S3_SECRET_ACCESS_KEY=$s3key
+MAIL_FROM=$from
+RESEND_API_KEY=$resend
+SESSION_SECRET=$(openssl rand -hex 32)
+BACKUP_KEY=$(openssl rand -hex 32)
+DB_ADMIN_PASSWORD=$(openssl rand -hex 24)
+DB_APP_PASSWORD=$(openssl rand -hex 24)
+DB_WORKER_PASSWORD=$(openssl rand -hex 24)
+EOF
+  )
+  echo "Gravado em deploy/$ENV. Guarde uma cópia no seu gerenciador de senhas: sem ela os backups não abrem."
+}
+
+status() {
+  dc ps --format 'table {{.Service}}\t{{.Status}}'
+  dc exec -T db psql -U postgres -d acervo -P pager=off \
+    -c "select count(*) filter (where status = 'queued') as emails_na_fila, count(*) filter (where status = 'failed') as emails_com_falha from emails" \
+    -c "select count(*) as arquivos_aguardando_antivirus from versions where scan = 'pending'"
+  echo 'Último backup do banco:'; dc exec -T backup node scripts/backup.ts list | tail -1
+}
+
+restaurar() {
+  [ -n "${1:-}" ] || { echo 'Uso: ./acervo restaurar NOME. Backups disponíveis:'; dc exec -T backup node scripts/backup.ts list; exit 1; }
+  read -rp "Isto SUBSTITUI o banco atual por $1. Digite restaurar para confirmar: " ok
+  [ "$ok" = restaurar ] || { echo 'Cancelado.'; exit 1; }
+  dc exec -T backup node scripts/backup.ts fetch "$1"
+  dc stop web worker dump
+  # Restaura ao lado e só troca quando deu certo. O banco anterior fica guardado.
+  local old; old="acervo_antes_$(date -u +%Y%m%d%H%M%S)"
+  dc exec -T db psql -qU postgres -v ON_ERROR_STOP=1 -c 'drop database if exists acervo_novo' -c 'create database acervo_novo'
+  dc run --rm -T --no-deps --entrypoint pg_restore dump --exit-on-error -d acervo_novo /backup/restore.dump
+  dc exec -T db psql -qU postgres -v ON_ERROR_STOP=1 \
+    -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'acervo'" \
+    -c "alter database acervo rename to $old" -c 'alter database acervo_novo rename to acervo' >/dev/null
+  dc exec -T backup rm /backup/restore.dump
+  dc up -d
+  echo "Restaurado. O banco anterior ficou como $old."
+}
+
+case "${1:-}" in
+  configurar) configurar ;;
+  publicar) need_env; dc build web; dc up -d --remove-orphans || { dc logs --tail 20 provision; exit 1; }; dc ps --format 'table {{.Service}}\t{{.Status}}' ;;
+  escritorio) need_env; shift; dc run --rm -T provision node scripts/org-create.ts "$@" ;;
+  status) need_env; status ;;
+  logs) need_env; shift; dc logs --tail 100 "$@" ;;
+  backup) need_env; dc restart dump; echo 'Backup iniciado. Confira em um minuto com ./acervo status.' ;;
+  restaurar) need_env; shift; restaurar "$@" ;;
+  *) cat <<'EOF'
+./acervo configurar     pergunta as chaves e gera os segredos (uma vez)
+./acervo publicar       monta e coloca no ar; também serve para atualizar
+./acervo escritorio "Escritório" pessoa@email.com "Nome"
+./acervo status         serviços, fila de email, antivírus e último backup
+./acervo logs [serviço]
+./acervo backup         faz um backup agora
+./acervo restaurar      lista os backups; com um nome, restaura
+EOF
+  ;;
+esac

@@ -1,8 +1,8 @@
 // Prepara o ambiente LOCAL: banco, senhas de desenvolvimento, bucket e dados de exemplo.
 import pg from 'pg';
-import { CreateBucketCommand, HeadBucketCommand, PutBucketCorsCommand } from '@aws-sdk/client-s3';
+import { CreateBucketCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
 import { bucket, s3 } from '../lib/storage.ts';
-import { migrate } from './migrate.ts';
+import { allowBrowserUploads, provisionDatabase } from './provision.ts';
 
 if (process.env.NODE_ENV === 'production') throw new Error('dev:setup não roda em produção');
 
@@ -18,14 +18,10 @@ const exists = await server.query('select 1 from pg_database where datname = $1'
 if (!exists.rowCount) await server.query(`create database ${pg.escapeIdentifier(dbName)}`);
 await server.end();
 
-await migrate(adminUrl);
+await provisionDatabase();
 
 const db = new pg.Client({ connectionString: adminUrl });
 await db.connect();
-for (const raw of [process.env.DATABASE_URL!, process.env.WORKER_DATABASE_URL!]) {
-  const u = new URL(raw);
-  await db.query(`alter role ${pg.escapeIdentifier(u.username)} login password ${pg.escapeLiteral(decodeURIComponent(u.password))}`);
-}
 if (!(await db.query('select 1 from organizations limit 1')).rowCount) {
   await db.query(`
     with org as (insert into organizations (name) values ('Contabilidade Horizonte') returning id),
@@ -40,8 +36,5 @@ try {
 } catch {
   await s3.send(new CreateBucketCommand({ Bucket: bucket }));
 }
-await s3.send(new PutBucketCorsCommand({
-  Bucket: bucket,
-  CORSConfiguration: { CORSRules: [{ AllowedOrigins: [process.env.APP_ORIGIN!], AllowedMethods: ['PUT'], AllowedHeaders: ['*'] }] },
-}));
+await allowBrowserUploads();
 console.log('Pronto. Entre com ana@exemplo.com (dona) ou bruno@exemplo.com (membro). O link de acesso aparece no terminal do worker.');

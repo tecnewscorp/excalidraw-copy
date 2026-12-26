@@ -1,0 +1,18 @@
+import { expect, test } from 'vitest';
+import { overLimit } from '../lib/rate-limit.ts';
+
+const req = (ip: string | null, method = 'POST', path = '/api/session') =>
+  ({ method, url: `http://x${path}`, headers: new Headers(ip ? { 'x-real-ip': ip } : {}) });
+
+test('limita pedidos de acesso por IP e libera depois da janela', () => {
+  const t = 1_000_000;
+  for (let i = 0; i < 20; i++) expect(overLimit(req('1.1.1.1'), t)).toBe(false);
+  expect(overLimit(req('1.1.1.1'), t)).toBe(true);
+  expect(overLimit(req('2.2.2.2'), t)).toBe(false);
+  expect(overLimit(req('1.1.1.1', 'PUT'), t)).toBe(false);
+  expect(overLimit(req('1.1.1.1', 'GET', '/api/portal/x'), t)).toBe(false);
+  expect(overLimit(req('1.1.1.1'), t + 600_000)).toBe(false);
+});
+test('sem proxy não limita', () => {
+  for (let i = 0; i < 50; i++) expect(overLimit(req(null))).toBe(false);
+});
