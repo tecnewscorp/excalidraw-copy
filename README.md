@@ -15,6 +15,10 @@ npm run demo
 
 A demonstração usa dados de exemplo, não envia emails e deixa o antivírus desligado. Não coloque arquivos reais nela.
 
+## Buscar
+
+O campo no alto dos arquivos procura pelo nome em todas as pastas que a pessoa acessa, sem diferenciar acento nem maiúscula e com as palavras em qualquer ordem. Não olha o conteúdo dos arquivos nem a lixeira.
+
 ## Visualizar
 
 Clique no nome de um PDF (até 50 MB), imagem (até 30 MB) ou texto (até 1 MB) para abrir sem baixar. Vale na lista, na ficha com versões antigas, nos pedidos e na página do link. Os demais formatos só baixam.

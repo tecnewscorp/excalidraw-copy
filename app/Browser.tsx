@@ -5,14 +5,16 @@ import { Card } from './Card.tsx';
 import { Viewer, canPreview } from './Viewer.tsx';
 import type { Scan } from './FileLink.tsx';
 
-type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; scan: Scan | null; version: number | null; level: number };
-type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number };
+type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; scan: Scan | null; version: number | null; folder?: string | null; path?: string[] };
+type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number; more?: boolean };
 type Sending = { key: number; name: string; ratio: number; error?: string };
 
 let nextKey = 0;
 
 export function Browser({ folder = null, inTrash = false }: { folder?: string | null; inTrash?: boolean }) {
   const [parent, setParent] = useState<string | null>(folder);
+  const [typed, setTyped] = useState('');
+  const [term, setTerm] = useState('');
   const [data, setData] = useState<Folder | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Item | null>(null);
@@ -27,14 +29,23 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
     try {
       const r = inTrash
         ? { ...(await api<{ items: Item[] }>('/api/trash')), path: [], level: 0 }
+        : term ? { ...(await api<{ items: Item[]; more: boolean }>(`/api/search?q=${encodeURIComponent(term)}`)), path: [], level: 0 }
         : await api<Folder>(`/api/nodes${parent ? `?parent=${parent}` : ''}`);
       if (id === request.current) setData(r);
     } catch (e) { if (id === request.current) setError((e as Error).message); }
-  }, [parent, inTrash]);
+  }, [parent, inTrash, term]);
   useEffect(() => { void load(); }, [load]);
 
+  // Espera a digitação parar. Uma letra só ainda não é busca.
+  useEffect(() => {
+    const next = typed.trim().length < 2 ? '' : typed.trim();
+    const t = setTimeout(() => { setTerm(next); setError(''); }, next ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [typed]);
+
   const go = (id: string | null) => {
-    if (id === parent) return void load();
+    setTyped(''); setTerm('');
+    if (id === parent && !term) return void load();
     setData(null); setSelected(null); setError(''); setParent(id);
   };
   const act = async (fn: () => Promise<unknown>) => {
@@ -75,9 +86,11 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
           if (files.length) void send(files); else setError('Arraste arquivos, não pastas.');
         }}
       >
+        {!inTrash && <input type="search" className="search" aria-label="Buscar arquivos e pastas" placeholder="Buscar em todas as pastas" maxLength={200}
+          value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setTyped(''); }} />}
         <div className="bar">
           <h1>
-            {inTrash ? 'Lixeira' : <>
+            {inTrash ? 'Lixeira' : term ? `Resultados para "${term}"` : <>
               {data?.path.length ? <button className="crumb" onClick={() => go(null)}>Arquivos</button> : 'Arquivos'}
               {data?.path.map((p, i, all) => (
                 <span key={p.id}><span className="sep" aria-hidden>/</span>{i === all.length - 1 ? p.name : <button className="crumb" onClick={() => go(p.id)}>{p.name}</button>}</span>
@@ -106,6 +119,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
 
         {data && data.items.length === 0 && <p className="empty">{
           inTrash ? 'A lixeira está vazia.'
+            : term ? 'Nenhum arquivo ou pasta com esse nome. A busca não olha o conteúdo nem a lixeira.'
             : canWrite ? 'Arraste arquivos para cá ou use "Enviar arquivos".'
             : parent ? 'Esta pasta está vazia.'
             : 'Nada foi compartilhado com você ainda. Peça acesso a quem administra os arquivos.'}</p>}
@@ -115,7 +129,8 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
             <tr key={it.id} aria-selected={selected === it.id}>
               <td><button className={`item ${it.kind}`} disabled={inTrash} onClick={() => (it.kind === 'folder' ? go(it.id) : canPreview(it) ? setViewing(it) : setSelected(it.id))}>
                 <span>{it.name}</span>{(it.version ?? 0) > 1 && <small>versão {it.version}</small>}
-              </button></td>
+              </button>
+                {it.path && <button className="crumb where" onClick={() => go(it.folder ?? null)}><span className="sr">Abrir a pasta </span>{['Arquivos', ...it.path].join(' / ')}</button>}</td>
               <td className="wide">{formatDate(it.deletedAt ?? it.updatedAt)}</td>
               <td className="wide num">{it.size === null ? '' : formatSize(it.size)}</td>
               <td className="row-actions">{inTrash
@@ -123,6 +138,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
                 : <button aria-label={`Abrir ficha de ${it.name}`} onClick={() => setSelected(it.id)}>Ficha</button>}</td>
             </tr>))}</tbody>
         </table>}
+        {data?.more && <p className="hint">Mostrando os 100 primeiros. Digite mais uma palavra para refinar.</p>}
       </main>
 
       {viewing && <Viewer file={{ id: viewing.id, name: viewing.name, size: viewing.size, scan: viewing.scan }} onClose={() => setViewing(null)} />}
