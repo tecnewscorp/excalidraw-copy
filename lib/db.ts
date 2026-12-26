@@ -11,7 +11,7 @@ export type Role = 'owner' | 'admin' | 'member';
 export type Tx = { q: pg.PoolClient['query']; session: Session; role: Role };
 export type PortalTx = { q: pg.PoolClient['query']; orgId: string; requestId: string };
 
-async function transaction<T>(fn: (q: pg.PoolClient['query']) => Promise<T>): Promise<T> {
+export async function transaction<T>(fn: (q: pg.PoolClient['query']) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   let broken: Error | undefined;
   try {

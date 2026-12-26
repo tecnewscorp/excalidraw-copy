@@ -16,3 +16,9 @@ test('limita pedidos de acesso por IP e libera depois da janela', () => {
 test('sem proxy não limita', () => {
   for (let i = 0; i < 50; i++) expect(overLimit(req(null))).toBe(false);
 });
+test('limita tentativas de senha de um link sem travar a navegação', () => {
+  const t = 1_000_000;
+  for (let i = 0; i < 30; i++) expect(overLimit(req('3.3.3.3', 'POST', '/api/share/x'), t)).toBe(false);
+  expect(overLimit(req('3.3.3.3', 'POST', '/api/share/x'), t)).toBe(true);
+  expect(overLimit(req('3.3.3.3', 'GET', '/api/share/x'), t)).toBe(false);
+});

@@ -39,6 +39,14 @@ export const portalRoute = (fn: (tx: PortalTx, req: NextRequest, params: Record<
     return Response.json(result ?? { ok: true }, { headers: { 'cache-control': 'no-store' } });
   });
 
+/** Rota pública de links compartilhados: o link assinado e a senha, se houver, são a credencial. */
+export const publicRoute = (fn: (req: NextRequest, params: Record<string, string>) => Promise<Response>) =>
+  handler(async (req, ctx) => {
+    const r = await fn(req, await readParams(ctx));
+    r.headers.set('cache-control', 'no-store');
+    return r;
+  });
+
 /** Rota autenticada: roda inteira dentro do contexto do cliente. */
 export const route = (fn: (tx: Tx, req: NextRequest, params: Record<string, string>) => Promise<unknown>) =>
   handler(async (req, ctx) => {

@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { FileLink, type Scan } from './FileLink.tsx';
+import { ShareLinks } from './ShareLinks.tsx';
 import { api, formatDate, formatSize } from './client.ts';
 
 type Details = {
@@ -20,6 +21,9 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   'node.moved': () => 'moveu de lugar',
   'node.trashed': () => 'enviou para a lixeira',
   'node.restored': () => 'restaurou da lixeira',
+  'share.created': (d) => `criou um link ${d.password ? 'com senha' : 'sem senha'}${d.days ? `, válido por ${d.days === 1 ? '1 dia' : `${d.days} dias`}` : ', sem validade'}`,
+  'share.revoked': () => 'desativou um link',
+  'share.downloaded': (d) => `baixou a versão ${d.version} por um link`,
   'access.changed': () => 'alterou um acesso',
   'request.opened': (d) => `abriu o pedido "${d.title}"`,
   'request.cancelled': () => 'cancelou o pedido',
@@ -67,6 +71,8 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
           }}>Mover para a lixeira</button>}
         </div>
 
+        {d.level >= 3 && <ShareLinks id={id} kind={d.kind} onChange={load} />}
+
         {d.kind === 'file' && <section>
           <h3>Versões</h3>
           <ol className="versions">{d.versions.map((v) => <li key={v.id}>
@@ -93,7 +99,7 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
 
         {d.events && <section>
           <h3>Histórico</h3>
-          <ul className="events">{d.events.map((e) => <li key={e.id}><time>{formatDate(e.createdAt)}</time> <span>{e.actor ?? 'Sistema:'} {EVENT[e.type]?.(e.data) ?? e.type}</span></li>)}</ul>
+          <ul className="events">{d.events.map((e) => <li key={e.id}><time>{formatDate(e.createdAt)}</time> <span>{e.actor ?? (e.type === 'share.downloaded' ? 'Visitante' : 'Sistema:')} {EVENT[e.type]?.(e.data) ?? e.type}</span></li>)}</ul>
         </section>}
       </>}
     </aside>

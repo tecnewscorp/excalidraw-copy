@@ -15,6 +15,10 @@ npm run demo
 
 A demonstração usa dados de exemplo, não envia emails e deixa o antivírus desligado. Não coloque arquivos reais nela.
 
+## Compartilhar por link
+
+Na ficha de um arquivo ou pasta, quem gerencia o item cria um link com validade e senha opcionais. Quem recebe vê e baixa, sem conta e sem poder alterar. Desativar, vencer ou mover o item para a lixeira corta o acesso na hora. Os downloads aparecem no histórico do arquivo.
+
 ## Pedidos de arquivos
 
 1. Você adiciona um contato e pede arquivos uma vez ou todo mês, a partir de uma lista editável.
@@ -64,6 +68,8 @@ npm run org:create -- "Empresa Modelo" pessoa@email.com "Nome da pessoa"
 
 10. **Acesso por link de email, sem senha.** Vale 15 minutos, funciona uma vez e só é gasto no clique de confirmação. Sessões ficam no banco como hash e caem quando a pessoa sai da equipe.
 11. **Antivírus fecha por padrão.** Nenhum arquivo é baixado antes da verificação; se o ClamAV cair, os downloads esperam. Acima de 500 MB, ou compactado demais, exige confirmação de quem baixa.
+12. **Compartilhamento com papel próprio.** O link público usa `acervo_share`, que pela RLS só lê o item compartilhado, o que está dentro dele e a versão atual de cada arquivo. O link vale até ser desativado, mesmo que quem o criou perca o acesso.
+13. **Senha do link** guardada com scrypt. Vinte erros seguidos travam o link por 15 minutos, além do limite por IP.
 
 ## Publicar
 

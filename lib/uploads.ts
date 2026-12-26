@@ -123,6 +123,12 @@ export async function abortUpload(tx: Tx, id: string) {
 }
 
 /** Só libera o que o antivírus aprovou. Arquivo não verificável exige confirmação de quem baixa. */
+export function requireSafe(scan: string, confirmed: boolean) {
+  if (scan === 'pending') throw conflict('O antivírus ainda está verificando este arquivo. Tente em instantes.');
+  if (scan === 'infected') throw new AppError(403, 'Arquivo bloqueado pelo antivírus.');
+  if (scan === 'unscanned' && !confirmed) throw conflict('Este arquivo não pôde ser verificado. Volte e confirme o download.');
+}
+
 export async function downloadUrl(tx: Tx, nodeId: string, number?: number, confirmed = false) {
   const node = await requireNode(tx, nodeId, VIEWER);
   const { rows } = await tx.q(number
@@ -131,9 +137,7 @@ export async function downloadUrl(tx: Tx, nodeId: string, number?: number, confi
     number ? [nodeId, number] : [nodeId]);
   if (!rows[0]) throw notFound();
   const { scan } = rows[0];
-  if (scan === 'pending') throw conflict('O antivírus ainda está verificando este arquivo. Tente em instantes.');
-  if (scan === 'infected') throw new AppError(403, 'Arquivo bloqueado pelo antivírus.');
-  if (scan === 'unscanned' && !confirmed) throw conflict('Este arquivo não pôde ser verificado. Confirme o download na ficha do documento.');
+  requireSafe(scan, confirmed);
   await record(tx, 'file.downloaded', nodeId, { version: rows[0].number, ...(scan === 'unscanned' && { unscanned: true }) });
   return signDownload(rows[0].storage_key, node.name);
 }

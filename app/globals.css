@@ -102,6 +102,12 @@ td .sub { display: block; color: var(--muted); font-size: .875rem; }
 .actions .accepted-mark { color: var(--stamp); font-weight: 650; border: 2px solid var(--stamp); border-radius: 3px; padding: .2rem .55rem; align-self: center; }
 .linkbox { display: flex; flex-wrap: wrap; gap: .5rem; } .linkbox input { flex: 1 1 18rem; min-height: 2.5rem; padding: .4rem .7rem; border: 1px solid #9db4b4; border-radius: 4px; background: var(--sheet); }
 
+.shares { display: grid; gap: 1rem; } .shares:not(:empty) { margin-bottom: 1rem; } .card .linkbox { margin-bottom: .3rem; } .card .linkbox input { flex-basis: 100%; min-width: 0; }
+.card .form { padding: 0; } .card section > .hint { margin-top: .5rem; }
+.shared { margin: 0 auto; } .shared .lead { margin-bottom: .75rem; } .shared h1 { margin-bottom: 1.25rem; } .shared > .hint { margin-top: 2rem; }
+.shared .button.item { cursor: default; } .shared .button.item:hover span { text-decoration: none; }
+.row-actions .button { border-color: #9db4b4; background: var(--sheet); color: inherit; }
+
 /* Portal do cliente: feito para o celular de quem não usa o sistema todo dia. */
 .portal { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; font-size: 1.0625rem; }
 .portal .office-name { color: var(--steel); font-weight: 650; margin-bottom: 1.75rem; }
