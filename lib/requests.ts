@@ -11,12 +11,12 @@ export type Contact = { taxId: string; contactName: string; contactEmail: string
 export function cleanItems(raw: string[]) {
   const items = [...new Set(raw.map((i) => i.normalize('NFC').replace(/\s+/g, ' ').trim()).filter(Boolean))];
   if (!items.length) throw invalid('Inclua ao menos um documento na lista.');
-  if (items.length > 50 || items.some((i) => i.length > 200)) throw invalid('Use até 50 documentos, com até 200 caracteres cada.');
+  if (items.length > 50 || items.some((i) => i.length > 200)) throw invalid('Use até 50 itens, com até 200 caracteres cada.');
   return items;
 }
 
 const taxIdTaken = (e: unknown): never => {
-  if (isUniqueViolation(e)) throw conflict('Já existe um cliente com esse CNPJ ou CPF.');
+  if (isUniqueViolation(e)) throw conflict('Já existe um contato com esse CNPJ ou CPF.');
   throw e;
 };
 
@@ -132,8 +132,8 @@ export async function reviewItem(tx: Tx, itemId: string, status: 'accepted' | 'r
   const found = await tx.q('select request_id from request_items where id = $1', [itemId]);
   if (!found.rows[0]) throw notFound();
   const { request } = await requireRequest(tx, found.rows[0].request_id, EDITOR, true);
-  if (request.status === 'cancelled') throw conflict('Esta solicitação foi cancelada.');
-  if (status === 'rejected' && !note) throw invalid('Explique ao cliente o que precisa ser corrigido.');
+  if (request.status === 'cancelled') throw conflict('Este pedido foi cancelado.');
+  if (status === 'rejected' && !note) throw invalid('Explique ao contato o que precisa ser corrigido.');
   if (status === 'accepted') {
     const waiting = await tx.q(`select 1 from item_files f join nodes n on n.id = f.node_id join versions v on v.id = n.current_version_id
       where f.item_id = $1 and n.deleted_at is null and v.scan = 'pending' limit 1`, [itemId]);
@@ -154,7 +154,7 @@ export async function reviewItem(tx: Tx, itemId: string, status: 'accepted' | 'r
 
 export async function cancelRequest(tx: Tx, id: string) {
   const { request } = await requireRequest(tx, id, EDITOR, true);
-  if (request.status !== 'open') throw conflict('Só é possível cancelar uma solicitação aberta.');
+  if (request.status !== 'open') throw conflict('Só é possível cancelar um pedido aberto.');
   await tx.q("update requests set status = 'cancelled', closed_at = now() where id = $1", [id]);
   await record(tx, 'request.cancelled', request.folder_id);
 }

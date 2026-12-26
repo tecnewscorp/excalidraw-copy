@@ -17,7 +17,7 @@ export function Login() {
       setError('');
       try { await api('/api/session', 'POST', { email }); setSentTo(email); } catch (err) { setError((err as Error).message); }
     }}>
-      <label htmlFor="email">Email de trabalho</label>
+      <label htmlFor="email">Email</label>
       <input id="email" name="email" type="email" required autoComplete="email" />
       <button className="primary">Receber link de acesso</button>
       {error && <p role="alert" className="error">{error}</p>}

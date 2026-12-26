@@ -1,4 +1,5 @@
 import { appendFile, mkdir } from 'node:fs/promises';
+import { PRODUCT } from './brand.ts';
 import { formatDay, formatPeriod } from './dates.ts';
 
 export type MailKind = 'invite' | 'before' | 'due' | 'late2' | 'late7' | 'rejected';
@@ -19,16 +20,16 @@ const page = (heading: string, body: string, action: string, link: string, foote
 </div></body></html>`;
 
 export function renderLogin(name: string, link: string) {
-  const lead = 'Use o botão abaixo para entrar no Acervo. Ele vale por 15 minutos e só funciona uma vez.';
+  const lead = `Use o botão abaixo para entrar no ${PRODUCT}. Ele vale por 15 minutos e só funciona uma vez.`;
   const footer = 'Se você não pediu este acesso, ignore este email.';
   return {
-    subject: 'Seu acesso ao Acervo', text: [`Olá, ${name}.`, lead, link, footer].join('\n\n'),
-    html: page('Acervo', `<p>Olá, ${esc(name)}.</p><p>${lead}</p>`, 'Entrar no Acervo', link, footer),
+    subject: `Seu acesso ao ${PRODUCT}`, text: [`Olá, ${name}.`, lead, link, footer].join('\n\n'),
+    html: page(PRODUCT, `<p>Olá, ${esc(name)}.</p><p>${lead}</p>`, `Entrar no ${PRODUCT}`, link, footer),
   };
 }
 
 export function renderInvite(i: { name: string; office: string; inviter: string | null }, link: string) {
-  const lead = `${i.inviter ? `${i.inviter} convidou você` : 'Você foi convidado'} para trabalhar com os documentos de ${i.office} no Acervo.`;
+  const lead = `${i.inviter ? `${i.inviter} convidou você` : 'Você foi convidado'} para trabalhar com os arquivos de ${i.office} no ${PRODUCT}.`;
   const footer = 'O convite vale por 7 dias. Se você não esperava por ele, ignore este email.';
   return {
     subject: `Convite para a equipe de ${i.office}`.replace(/[\r\n]+/g, ' '), text: [`Olá, ${i.name}.`, lead, link, footer].join('\n\n'),
@@ -40,18 +41,18 @@ export function renderMail(d: MailData) {
   const what = `${d.title} de ${formatPeriod(d.period)}`;
   const due = formatDay(d.due);
   const [subject, lead] = {
-    invite: [`Documentos para ${what}`, `Precisamos dos documentos abaixo até ${due}.`],
+    invite: [`Arquivos para ${what}`, `Precisamos dos itens abaixo até ${due}.`],
     before: [`Prazo em ${due}: ${what}`, `O prazo está chegando. Até ${due}, ainda precisamos de:`],
     due: [`O prazo é hoje: ${what}`, 'O prazo termina hoje. Ainda precisamos de:'],
-    late2: [`Documentos em atraso: ${what}`, `O prazo era ${due}. Ainda precisamos de:`],
-    late7: [`Seguimos aguardando: ${what}`, `O prazo era ${due} e o atraso pode afetar suas obrigações. Ainda precisamos de:`],
-    rejected: [`Documentos para corrigir: ${what}`, 'Conferimos o que você enviou e precisamos de uma correção:'],
+    late2: [`Arquivos em atraso: ${what}`, `O prazo era ${due}. Ainda precisamos de:`],
+    late7: [`Seguimos aguardando: ${what}`, `O prazo era ${due} e já passou uma semana. Ainda precisamos de:`],
+    rejected: [`Arquivos para corrigir: ${what}`, 'Conferimos o que você enviou e precisamos de uma correção:'],
   }[d.kind] as [string, string];
-  const how = 'Envie pelo link abaixo, sem senha. Se algo não existiu no mês, basta marcar.';
-  const privacy = 'O link é pessoal. Quem tiver acesso a ele pode enviar documentos em seu nome.';
+  const how = 'Envie pelo link abaixo, sem senha. Se não tiver algum item, basta marcar.';
+  const privacy = 'O link é pessoal. Quem tiver acesso a ele pode enviar arquivos em seu nome.';
   const text = [`Olá, ${d.contactName}.`, lead, d.items.map((i) => `* ${i.label}${i.note ? `: ${i.note}` : ''}`).join('\n'), how, d.link, d.office, privacy].join('\n\n');
   const list = `<ul style="padding-left:20px">${d.items.map((i) => `<li style="margin:6px 0">${esc(i.label)}${i.note ? `<br><span style="color:#a3221f">${esc(i.note)}</span>` : ''}</li>`).join('')}</ul>`;
-  const html = page(d.office, `<p>Olá, ${esc(d.contactName)}.</p><p>${esc(lead)}</p>${list}<p>${esc(how)}</p>`, 'Enviar documentos', d.link, `${d.client}. ${privacy}`);
+  const html = page(d.office, `<p>Olá, ${esc(d.contactName)}.</p><p>${esc(lead)}</p>${list}<p>${esc(how)}</p>`, 'Enviar arquivos', d.link, `${d.client}. ${privacy}`);
   return { subject: `${subject} (${d.client})`.replace(/[\r\n]+/g, ' '), html, text };
 }
 

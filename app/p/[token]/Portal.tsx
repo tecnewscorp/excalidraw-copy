@@ -36,14 +36,14 @@ function ItemBox({ item, base, open, refresh }: { item: Item; base: string; open
       <h2>{item.label}</h2>
       {item.status === 'rejected' && <p className="error">Precisa corrigir: {item.note}</p>}
       {item.files.length > 0 && <ul className="files-sent">{item.files.map((f) => <li key={f}>{f}</li>)}</ul>}
-      {item.status === 'sent' && <p>Recebido. O escritório vai conferir.</p>}
-      {item.status === 'none' && <p>Você informou que não houve neste mês.</p>}
+      {item.status === 'sent' && <p>Recebido, aguardando conferência.</p>}
+      {item.status === 'none' && <p>Você informou que não tem este item.</p>}
       {item.status === 'accepted' && <p className="done">Conferido</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {sending && <div><p>Enviando {sending.name}</p><progress value={sending.ratio} aria-label={`Enviando ${sending.name}`} /></div>}
       {canSend && <div className="actions">
         <button className={missing ? 'primary' : undefined} onClick={() => input.current?.click()}>{missing ? 'Enviar arquivo ou foto' : 'Enviar mais um arquivo'}</button>
-        {missing && <button onClick={async () => { setError(''); try { await api(`${base}/items/${item.id}/none`, 'POST'); } catch (e) { setError((e as Error).message); } await refresh(); }}>Não houve neste mês</button>}
+        {missing && <button onClick={async () => { setError(''); try { await api(`${base}/items/${item.id}/none`, 'POST'); } catch (e) { setError((e as Error).message); } await refresh(); }}>Não tenho este item</button>}
         <input ref={input} type="file" multiple hidden aria-label={`Arquivos de ${item.label}`} onChange={(e) => { const f = [...e.target.files!]; e.target.value = ''; if (f.length) void send(f); }} />
       </div>}
     </li>
@@ -60,7 +60,7 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
   return (
     <main className="portal">
       <p className="office-name">{d.office}</p>
-      <h1>{missing && d.status === 'open' ? `${first}, ${missing === 1 ? 'falta 1 documento' : `faltam ${missing} documentos`}` : `Tudo certo, ${first}`}</h1>
+      <h1>{missing && d.status === 'open' ? `${first}, ${missing === 1 ? 'falta 1 item' : `faltam ${missing} itens`}` : `Tudo certo, ${first}`}</h1>
       <p className="lead" aria-live="polite">
         {d.title} de {formatPeriod(d.period)}, {d.client}. {d.status === 'done' ? 'Conferência concluída.' : missing ? `Envie até ${formatDay(d.due)}.` : 'Avisaremos por email se algo precisar de correção.'}
       </p>

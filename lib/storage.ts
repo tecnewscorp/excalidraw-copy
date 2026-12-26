@@ -16,6 +16,10 @@ export const s3 = new S3Client({
   responseChecksumValidation: 'WHEN_REQUIRED',
 });
 
+// Na demonstração o storage não tem endereço público: o navegador passa pela aplicação (app/storage).
+const forBrowser = (url: string) =>
+  process.env.STORAGE_VIA_APP ? url.replace(new URL(url).origin, '/storage') : url;
+
 const isMissing = (e: unknown) => {
   const err = e as { name?: string; $metadata?: { httpStatusCode?: number } };
   return err.name === 'NoSuchUpload' || err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404;
@@ -31,8 +35,8 @@ export async function startMultipart(key: string, mime: string, name: string) {
   return r.UploadId!;
 }
 
-export const signPart = (key: string, uploadId: string, partNumber: number) =>
-  getSignedUrl(s3, new UploadPartCommand({ Bucket: bucket, Key: key, UploadId: uploadId, PartNumber: partNumber }), { expiresIn: 3600 });
+export const signPart = async (key: string, uploadId: string, partNumber: number) =>
+  forBrowser(await getSignedUrl(s3, new UploadPartCommand({ Bucket: bucket, Key: key, UploadId: uploadId, PartNumber: partNumber }), { expiresIn: 3600 }));
 
 /** Partes já recebidas, ou null se o multipart não existe mais. */
 export async function listParts(key: string, uploadId: string): Promise<Part[] | null> {
@@ -67,11 +71,11 @@ export async function discard(key: string, uploadId: string) {
   await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
-export const signDownload = (key: string, name: string) =>
-  getSignedUrl(s3, new GetObjectCommand({
+export const signDownload = async (key: string, name: string) =>
+  forBrowser(await getSignedUrl(s3, new GetObjectCommand({
     Bucket: bucket, Key: key,
     ResponseContentDisposition: attachment(name),
-  }), { expiresIn: 60 });
+  }), { expiresIn: 60 }));
 
 export async function readObject(key: string) {
   const r = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));

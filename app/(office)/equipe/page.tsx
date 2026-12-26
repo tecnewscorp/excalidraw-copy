@@ -44,7 +44,7 @@ export default function Page() {
             {m.role === 'owner' && !isOwner ? <span className="fixed">{ROLE.owner}</span>
               : <select aria-label={`Papel de ${m.name}`} value={m.role} onChange={(e) => act(() => api(`/api/team/members/${m.id}`, 'PATCH', { role: e.target.value }))}><RoleOptions canOwn={isOwner} /></select>}
             {m.id !== d.me && (m.role !== 'owner' || isOwner) && <button onClick={() => {
-              if (confirm(`${m.name} perde o acesso agora. O que já enviou continua no acervo. Continuar?`)) void act(() => api(`/api/team/members/${m.id}`, 'DELETE'));
+              if (confirm(`${m.name} perde o acesso agora. O que já enviou continua guardado. Continuar?`)) void act(() => api(`/api/team/members/${m.id}`, 'DELETE'));
             }}>Remover</button>}
           </div>
         </li>))}</ul>}

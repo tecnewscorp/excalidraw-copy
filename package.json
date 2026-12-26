@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "demo": "node scripts/demo.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "node --env-file=.env scripts/migrate.ts",

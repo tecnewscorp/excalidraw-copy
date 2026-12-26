@@ -9,7 +9,7 @@ export function ConfirmButton({ url, token, label }: { url: string; token: strin
   return <>
     <button className="primary" disabled={busy} onClick={async () => {
       setBusy(true); setError('');
-      try { await api(url, 'POST', { token }); location.replace('/solicitacoes'); } catch (e) { setError((e as Error).message); setBusy(false); }
+      try { await api(url, 'POST', { token }); location.replace('/'); } catch (e) { setError((e as Error).message); setBusy(false); }
     }}>{label}</button>
     {error && <p role="alert" className="error">{error} <a href="/entrar">Ir para a entrada</a></p>}
   </>;

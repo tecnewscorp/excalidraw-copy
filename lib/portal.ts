@@ -22,8 +22,8 @@ async function requireItem(tx: PortalTx, id: string) {
   const { rows } = await tx.q('select i.id, i.label, i.status, r.status as request, r.folder_id, r.client_id from request_items i, requests r where i.id = $1 for update of i', [id]);
   const item = rows[0] as { id: string; label: string; status: string; request: string; folder_id: string; client_id: string } | undefined;
   if (!item) throw notFound();
-  if (item.request !== 'open') throw conflict('Esta solicitação já foi concluída.');
-  if (item.status === 'accepted') throw conflict('O escritório já conferiu este documento.');
+  if (item.request !== 'open') throw conflict('Este pedido já foi concluído.');
+  if (item.status === 'accepted') throw conflict('Este item já foi conferido.');
   return item;
 }
 
@@ -49,7 +49,7 @@ export async function beginPortalUpload(tx: PortalTx, itemId: string, raw: Omit<
     await tx.q("update uploads set status = 'aborted' where id = $1", [open.rows[0].id]);
   }
   const { rows } = await tx.q("select count(*) as n from uploads where status <> 'aborted'");
-  if (rows[0].n >= PORTAL_MAX_FILES) throw conflict('Esta solicitação atingiu o limite de arquivos. Fale com o escritório.');
+  if (rows[0].n >= PORTAL_MAX_FILES) throw conflict('Este pedido atingiu o limite de arquivos. Fale com quem enviou.');
   return openUpload(tx.q, tx.orgId, { itemId }, input);
 }
 

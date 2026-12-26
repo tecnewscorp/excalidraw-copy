@@ -37,7 +37,7 @@ export const withTenant = <T>(session: Session, fn: (tx: Tx) => Promise<T>) => t
 
 /** Porta do cliente externo: papel do banco que só enxerga a solicitação do link. */
 export const withPortal = <T>(token: string, fn: (tx: PortalTx) => Promise<T>) => transaction(async (q) => {
-  const gone = new AppError(404, 'Este link não está mais disponível. Peça um novo ao escritório.');
+  const gone = new AppError(404, 'Este link não está mais disponível. Peça um novo a quem enviou.');
   const link = readLink(token);
   if (!link) throw gone;
   const { rows } = await q('select org_id, link_version from portal_lookup($1)', [link.id]);

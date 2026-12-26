@@ -14,8 +14,8 @@ type Details = {
   emails: { id: string; kind: string; status: string; at: string }[];
 };
 const EMAIL: Record<string, string> = { invite: 'Convite', before: 'Lembrete antes do prazo', due: 'Lembrete no dia do prazo', late2: 'Aviso de atraso', late7: 'Segundo aviso de atraso', rejected: 'Pedido de correção' };
-const EMAIL_STATUS: Record<string, string> = { queued: 'programado para', sent: 'enviado em', skipped: 'dispensado, nada pendente', failed: 'não foi entregue. Confira o email do cliente' };
-const STATUS: Record<Item['status'], string> = { pending: 'Aguardando o cliente', sent: 'Recebido, falta conferir', none: 'O cliente informou que não houve', rejected: 'Devolvido', accepted: 'Aceito' };
+const EMAIL_STATUS: Record<string, string> = { queued: 'programado para', sent: 'enviado em', skipped: 'dispensado, nada pendente', failed: 'não foi entregue. Confira o email do contato' };
+const STATUS: Record<Item['status'], string> = { pending: 'Aguardando envio', sent: 'Recebido, falta conferir', none: 'O contato informou que não tem', rejected: 'Devolvido', accepted: 'Aceito' };
 
 export default function Page() {
   const { id } = useParams<{ id: string }>();
@@ -35,10 +35,10 @@ export default function Page() {
   return (
     <main className="page">
       <h1>{d.title} de {formatPeriod(d.period)}</h1>
-      <p className="lead"><Link href={`/clientes/${d.client.id}`}>{d.client.name}</Link>. Prazo {formatDay(d.due)}.{d.status === 'done' && ' Concluída.'}{d.status === 'cancelled' && ' Cancelada.'} <Link href={`/?pasta=${d.folderId}`}>Abrir pasta</Link></p>
+      <p className="lead"><Link href={`/contatos/${d.client.id}`}>{d.client.name}</Link>. Prazo {formatDay(d.due)}.{d.status === 'done' && ' Concluído.'}{d.status === 'cancelled' && ' Cancelado.'} <Link href={`/?pasta=${d.folderId}`}>Abrir pasta</Link></p>
       {error && <p role="alert" className="error">{error}</p>}
 
-      <h2>Documentos</h2>
+      <h2>Itens</h2>
       <ul className="rows">{d.items.map((i) => (
         <li key={i.id} className="review">
           <div>
@@ -55,20 +55,20 @@ export default function Page() {
             e.preventDefault();
             if (await review(i.id, 'rejected', String(new FormData(e.currentTarget).get('note')))) setRejecting(null);
           }}>
-            <label htmlFor="note">O que o cliente precisa corrigir?</label>
+            <label htmlFor="note">O que o contato precisa corrigir?</label>
             <textarea id="note" name="note" required maxLength={500} rows={2} autoFocus />
             <div className="actions"><button className="primary">Devolver</button><button type="button" onClick={() => setRejecting(null)}>Voltar</button></div>
           </form>}
         </li>))}</ul>
 
       {d.link && d.status === 'open' && <>
-        <h2>Link do cliente</h2>
+        <h2>Link de envio</h2>
         <div className="linkbox">
-          <input readOnly value={d.link} aria-label="Link do cliente" onFocus={(e) => e.target.select()} />
+          <input readOnly value={d.link} aria-label="Link de envio" onFocus={(e) => e.target.select()} />
           <button onClick={async () => { await navigator.clipboard.writeText(d.link!); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? 'Copiado' : 'Copiar'}</button>
           <button onClick={() => { if (confirm('O link atual deixa de funcionar. Continuar?')) void act(() => api(`/api/requests/${id}/link`, 'POST')); }}>Trocar link</button>
         </div>
-        <p className="hint">Quem tiver o link pode enviar documentos por {d.client.contactName}, mas não pode baixar nada.</p>
+        <p className="hint">Quem tiver o link pode enviar arquivos por {d.client.contactName}, mas não pode baixar nada.</p>
       </>}
 
       <h2>Emails</h2>
@@ -76,8 +76,8 @@ export default function Page() {
       <ul>{d.emails.map((e) => <li key={e.id} className={e.status === 'failed' ? 'error' : undefined}>{EMAIL[e.kind]}: {EMAIL_STATUS[e.status]}{(e.status === 'queued' || e.status === 'sent') && ` ${formatDate(e.at)}`}</li>)}</ul>
 
       {canReview && d.status === 'open' && <p style={{ marginTop: '2rem' }} className="actions"><button onClick={() => {
-        if (confirm('O cliente perde o acesso ao link e os lembretes param. Os arquivos recebidos continuam na pasta.')) void act(() => api(`/api/requests/${id}/cancel`, 'POST'));
-      }}>Cancelar solicitação</button></p>}
+        if (confirm('O contato perde o acesso ao link e os lembretes param. Os arquivos recebidos continuam na pasta.')) void act(() => api(`/api/requests/${id}/cancel`, 'POST'));
+      }}>Cancelar pedido</button></p>}
     </main>
   );
 }

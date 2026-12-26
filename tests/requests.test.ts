@@ -122,7 +122,7 @@ test('membro só acessa clientes cuja pasta foi compartilhada', async () => {
 test('convite e devoluções: um email, com escape e só o que falta', async () => {
   const s = await scenario(['Extratos <b>', 'Notas', 'Ponto']);
   const [first] = await drain(s.id);
-  expect(first).toMatchObject({ to: 'carlos@example.com', subject: 'Documentos para Fechamento de novembro de 2026 (Padaria)' });
+  expect(first).toMatchObject({ to: 'carlos@example.com', subject: 'Arquivos para Fechamento de novembro de 2026 (Padaria)' });
   expect(first!.html).not.toContain('<b>');
   expect(first!.text).toContain(s.token);
 

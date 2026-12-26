@@ -1,0 +1,11 @@
+{
+  "name": "Demonstração",
+  "dockerComposeFile": ["../docker-compose.yml", "compose.yml"],
+  "service": "app",
+  "runServices": ["app", "db", "storage"],
+  "workspaceFolder": "/workspace",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "Demonstração", "onAutoForward": "silent" } },
+  "postCreateCommand": "npm install",
+  "postAttachCommand": "npm run demo"
+}

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
+import { PRODUCT } from './brand.ts';
 import { openScanner, type Scanner, type Verdict } from './antivirus.ts';
 import { deliver, PermanentMailError, renderInvite, renderLogin, renderMail, type Mail, type MailKind } from './mail.ts';
 import { openRequest } from './open-request.ts';
@@ -123,7 +124,7 @@ async function compose(c: pg.PoolClient, e: { id: string; kind: string; request_
   if (e.login_id) {
     const { rows: [l] } = await c.query(`select u.name, u.email from login_links l join users u on u.id = l.user_id
       where l.id = $1 and l.used_at is null and l.expires_at > now()`, [e.login_id]);
-    return l ? { id: e.id, to: l.email, replyTo: null, fromName: 'Acervo', ...renderLogin(l.name, signedUrl('login', e.login_id)) } : null;
+    return l ? { id: e.id, to: l.email, replyTo: null, fromName: PRODUCT, ...renderLogin(l.name, signedUrl('login', e.login_id)) } : null;
   }
   if (e.invite_id) {
     const { rows: [i] } = await c.query(`select i.name, i.email, o.name as office, u.name as inviter, u.email as reply_to

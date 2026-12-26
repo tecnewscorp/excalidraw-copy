@@ -8,10 +8,13 @@ import { COOKIE, readSession } from './session.ts';
 // Em rotas sem segmento dinâmico o Next não envia params em tempo de execução.
 type Ctx = { params: Promise<Record<string, string>> };
 
+// O túnel do Codespaces troca a origem por localhost; só a demonstração preenche DEMO_ORIGIN.
+const allowedOrigin = (origin: string | null) => Boolean(origin) && (origin === process.env.APP_ORIGIN || origin === process.env.DEMO_ORIGIN);
+
 /** Trata erros e bloqueia escrita vinda de outra origem. */
 export const handler = (fn: (req: NextRequest, ctx: Ctx) => Promise<Response>) => async (req: NextRequest, ctx: Ctx) => {
   try {
-    if (req.method !== 'GET' && req.headers.get('origin') !== process.env.APP_ORIGIN) throw new AppError(403, 'Origem não autorizada.');
+    if (req.method !== 'GET' && !allowedOrigin(req.headers.get('origin'))) throw new AppError(403, 'Origem não autorizada.');
     if (overLimit(req)) throw new AppError(429, 'Muitas tentativas em pouco tempo. Aguarde alguns minutos.');
     return await fn(req, ctx);
   } catch (e) {

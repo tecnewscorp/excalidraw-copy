@@ -1,17 +1,30 @@
 # Acervo (nome provisório)
 
-SaaS B2B de gestão documental: pastas, permissões, versões, integridade e histórico.
+Arquivos na nuvem para equipes: pastas, permissões, versões, lixeira, histórico e pedidos de arquivos. O nome fica em `lib/brand.ts`.
 
-## Solicitações de documentos
+## Ver funcionando
 
-1. O escritório cadastra o cliente e pede documentos uma vez ou todo mês, a partir de um checklist editável.
-2. O cliente recebe um link por email, sem senha. Envia arquivos ou informa que não houve no mês.
-3. O escritório aceita ou devolve com o motivo. Com tudo aceito, a solicitação se conclui.
-4. O worker abre as rotinas no dia 1, cobra em dias úteis das 8h às 18h (3 dias antes, no dia, 2 e 7 dias depois) e envia os emails.
+**No navegador, sem instalar nada:** [abrir no GitHub Codespaces](https://codespaces.new/tecnewscorp/excalidraw-copy/tree/claude/admiring-bohr-7pi5ol). Quando o terminal mostrar "ABRA ESTE LINK PARA ENTRAR", clique no link.
+
+**No seu computador**, com Node 22.18 ou mais novo e Docker aberto:
+
+```bash
+npm install
+npm run demo
+```
+
+A demonstração usa dados de exemplo, não envia emails e deixa o antivírus desligado. Não coloque arquivos reais nela.
+
+## Pedidos de arquivos
+
+1. Você adiciona um contato e pede arquivos uma vez ou todo mês, a partir de uma lista editável.
+2. O contato recebe um link por email, sem senha. Envia os arquivos ou informa que não tem o item.
+3. Você aceita ou devolve com o motivo. Com tudo aceito, o pedido se conclui.
+4. O worker abre os pedidos mensais no dia 1, lembra em dias úteis das 8h às 18h (3 dias antes, no dia, 2 e 7 dias depois) e envia os emails.
 
 Em desenvolvimento os emails ficam em `.dev/emails.log`. Para enviar de verdade: `MAIL_MODE=resend`, `RESEND_API_KEY` e `MAIL_FROM` em domínio verificado no Resend.
 
-## Rodar localmente
+## Desenvolver
 
 Requer Node 22.18 ou mais novo e Docker.
 
@@ -28,12 +41,12 @@ Entre com `ana@exemplo.com` (dona) ou `bruno@exemplo.com` (membro). O link de ac
 
 O antivírus começa desligado, e os downloads pedem confirmação. Para ligar, use `ANTIVIRUS=clamav` no `.env` e `docker compose up -d antivirus`: ele baixa a base de assinaturas na primeira execução e usa perto de 2 GB de memória.
 
-## Abrir um escritório
+## Abrir uma organização
 
 O cadastro é fechado durante o piloto. O comando cria a organização e convida a pessoa dona:
 
 ```bash
-npm run org:create -- "Contabilidade Modelo" pessoa@email.com "Nome da pessoa"
+npm run org:create -- "Empresa Modelo" pessoa@email.com "Nome da pessoa"
 ```
 
 ## Decisões

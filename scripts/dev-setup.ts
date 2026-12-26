@@ -24,7 +24,7 @@ const db = new pg.Client({ connectionString: adminUrl });
 await db.connect();
 if (!(await db.query('select 1 from organizations limit 1')).rowCount) {
   await db.query(`
-    with org as (insert into organizations (name) values ('Contabilidade Horizonte') returning id),
+    with org as (insert into organizations (name) values ('Empresa Horizonte') returning id),
     u as (insert into users (email, name) values
       ('ana@exemplo.com', 'Ana Prado'), ('bruno@exemplo.com', 'Bruno Lima') returning id, email)
     insert into memberships select org.id, u.id, case u.email when 'ana@exemplo.com' then 'owner' else 'member' end from org, u`);

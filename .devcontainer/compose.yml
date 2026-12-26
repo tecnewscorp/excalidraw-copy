@@ -1,0 +1,13 @@
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:22
+    command: sleep infinity
+    init: true
+    volumes: [".:/workspace"]
+    environment:
+      DEMO_SERVICES_READY: "1"
+      DATABASE_ADMIN_URL: postgres://postgres:postgres@db:5432/acervo
+      DATABASE_URL: postgres://acervo_app:app@db:5432/acervo
+      WORKER_DATABASE_URL: postgres://acervo_worker:worker@db:5432/acervo
+      S3_ENDPOINT: http://storage:8333
+    depends_on: [db, storage]

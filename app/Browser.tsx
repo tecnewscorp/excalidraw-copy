@@ -75,7 +75,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
         <div className="bar">
           <h1>
             {inTrash ? 'Lixeira' : <>
-              {data?.path.length ? <button className="crumb" onClick={() => go(null)}>Documentos</button> : 'Documentos'}
+              {data?.path.length ? <button className="crumb" onClick={() => go(null)}>Arquivos</button> : 'Arquivos'}
               {data?.path.map((p, i, all) => (
                 <span key={p.id}><span className="sep" aria-hidden>/</span>{i === all.length - 1 ? p.name : <button className="crumb" onClick={() => go(p.id)}>{p.name}</button>}</span>
               ))}
@@ -105,7 +105,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
           inTrash ? 'A lixeira está vazia.'
             : canWrite ? 'Arraste arquivos para cá ou use "Enviar arquivos".'
             : parent ? 'Esta pasta está vazia.'
-            : 'Nada foi compartilhado com você ainda. Peça acesso a quem administra os documentos.'}</p>}
+            : 'Nada foi compartilhado com você ainda. Peça acesso a quem administra os arquivos.'}</p>}
         {data && data.items.length > 0 && <table>
           <thead><tr><th>Nome</th><th className="wide">Alterado</th><th className="wide num">Tamanho</th><th><span className="sr">Ações</span></th></tr></thead>
           <tbody>{data.items.map((it) => (
