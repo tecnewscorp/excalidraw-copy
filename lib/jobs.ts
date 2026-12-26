@@ -5,7 +5,7 @@ import { openScanner, type Scanner, type Verdict } from './antivirus.ts';
 import { deliver, PermanentMailError, renderInvite, renderLogin, renderSignup, renderMail, type Mail, type MailKind } from './mail.ts';
 import { openRequest } from './open-request.ts';
 import './pgtypes.ts';
-import { FREE } from './plan.ts';
+import { PLANS, type PlanId } from './plan.ts';
 import { signedUrl } from './signed-link.ts';
 import { discard, readObject } from './storage.ts';
 
@@ -98,13 +98,13 @@ export function deleteNextObject(pool: pg.Pool, remove = discard) {
   });
 }
 
-/** Abre a competência do mês anterior para a próxima rotina pendente. */
+/** Abre a competência do mês anterior para a próxima rotina pendente. No plano grátis as rotinas ficam paradas. */
 export function openNextRoutine(pool: pg.Pool, now = new Date()) {
   return inTx(pool, async (c) => {
     const { rows } = await c.query(`select t.*, c.folder_id, p.period::text, (p.period + interval '1 month' + (t.due_day - 1) * interval '1 day')::date::text as due
       from routines t join clients c on c.id = t.client_id,
         lateral (select (date_trunc('month', $1::timestamptz at time zone 'America/Sao_Paulo') - interval '1 month')::date as period) p
-      where t.active and t.last_period < p.period and not is_trashed(c.folder_id)
+      where t.active and (select plan <> 'free' from organizations where id = t.org_id) and t.last_period < p.period and not is_trashed(c.folder_id)
       order by t.last_period limit 1 for update of t skip locked`, [now]);
     const t = rows[0];
     if (!t) return false;
@@ -178,11 +178,12 @@ export function sendNextEmail(pool: pg.Pool, send: (m: Mail) => Promise<void> = 
       where status = 'queued' and next_attempt_at <= now() order by coalesce(login_id, signup_id) is null, next_attempt_at limit 1 for update skip locked`);
     const e = rows[0];
     if (!e) return false;
-    // Lembretes e rotinas não passam pela tela: o teto do plano grátis também vale aqui.
+    // Lembretes e rotinas não passam pela tela: o teto do plano também vale aqui.
     if (e.org_id) {
-      const { rows: [o] } = await c.query(`select plan = 'free' and (select count(*) from emails where org_id = o.id and sent_at > now() - interval '1 day') >= $2 as full
-        from organizations o where id = $1`, [e.org_id, FREE.emailsPerDay]);
-      if (o.full) {
+      const { rows: [o] } = await c.query(`select plan, (select count(*) from emails where org_id = o.id and sent_at > now() - interval '1 day') as sent
+        from organizations o where id = $1`, [e.org_id]);
+      const plan = o.plan as PlanId;
+      if (plan !== 'pilot' && o.sent >= PLANS[plan].emailsPerDay) {
         await c.query("update emails set next_attempt_at = now() + interval '1 hour' where id = $1", [e.id]);
         return true;
       }

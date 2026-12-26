@@ -40,6 +40,8 @@ const db = new pg.Client({ connectionString: process.env.DATABASE_ADMIN_URL });
 await db.connect();
 const { rows: [me] } = await db.query(`select u.id as "userId", m.org_id as "orgId", exists (select from nodes n where n.org_id = m.org_id) as used
   from users u join memberships m on m.user_id = u.id where u.email = 'ana@exemplo.com' limit 1`);
+// A demonstração mostra o plano grátis e deixa assinar de mentira.
+if (me) await db.query("update organizations set plan = 'free' where id = $1 and plan = 'pilot'", [me.orgId]);
 await db.end();
 
 if (me && !me.used) {

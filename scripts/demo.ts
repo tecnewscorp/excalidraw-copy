@@ -10,7 +10,7 @@ run('node', 'scripts/dev-env.ts');
 const { CODESPACE_NAME: codespace, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: tunnel } = process.env;
 Object.assign(process.env, {
   APP_ORIGIN: codespace ? `https://${codespace}-3000.${tunnel}` : 'http://localhost:3000',
-  DEMO_ORIGIN: 'http://localhost:3000', STORAGE_VIA_APP: '1', MAIL_MODE: 'log', ANTIVIRUS: 'off',
+  DEMO_ORIGIN: 'http://localhost:3000', STORAGE_VIA_APP: '1', MAIL_MODE: 'log', ANTIVIRUS: 'off', BILLING: 'simulated',
 });
 process.loadEnvFile('.env'); // não substitui o que já foi definido
 if (!/^(localhost|127\.0\.0\.1|db)$/.test(new URL(process.env.DATABASE_ADMIN_URL!).hostname)) throw new Error('A demonstração só usa banco local.');

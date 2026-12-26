@@ -207,7 +207,8 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
           <ul className="events">{data.purged.map((e) => <li key={e.id}><time>{formatDate(e.createdAt)}</time> <span>{e.actor} excluiu "{e.name}"</span></li>)}</ul>
         </section>}
         {data?.space && <p className="hint space">
-          <progress value={data.space.used} max={data.space.limit} aria-label="Espaço usado" /> {formatSize(data.space.used)} de {formatSize(data.space.limit)} usados no plano grátis
+          <progress value={data.space.used} max={data.space.limit} aria-label="Espaço usado" /> {formatSize(data.space.used)} de {formatSize(data.space.limit)} usados.
+          {data.space.used > data.space.limit * 0.8 && ' Quem administra a conta pode aumentar o espaço em Plano.'}
         </p>}
       </main>
 

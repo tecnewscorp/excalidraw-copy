@@ -59,7 +59,7 @@ O antivírus começa desligado, e os downloads pedem confirmação. Para ligar, 
 
 ## Abrir uma organização
 
-**Pela tela.** Em `/criar-conta`, a pessoa informa nome, empresa e email, e a conta nasce quando ela confirma o email. Entra no plano grátis: 2 GB, contando versões e lixeira, e 50 emails por dia (`lib/plan.ts`). A página dos links compartilhados convida quem recebe a criar conta, e o evento `org.created` guarda a origem.
+**Pela tela.** Em `/criar-conta`, a pessoa informa nome, empresa e email, e a conta nasce quando ela confirma o email. Entra no plano grátis. A página dos links compartilhados convida quem recebe a criar conta, e o evento `org.created` guarda a origem.
 
 `SIGNUP=closed` fecha o cadastro. No servidor ele nasce fechado; abra com `SIGNUP=open` em `deploy/.env.production`, depois de publicar termos de uso e política de privacidade.
 
@@ -68,6 +68,26 @@ O antivírus começa desligado, e os downloads pedem confirmação. Para ligar, 
 ```bash
 npm run org:create -- "Empresa Modelo" pessoa@email.com "Nome da pessoa"
 ```
+
+## Planos e cobrança
+
+Preços, limites e o que cada plano libera ficam em `lib/plan.ts`. O espaço conta versões e lixeira.
+
+| | Grátis | Completo |
+|---|---|---|
+| Preço por mês | R$ 0 | R$ 59 |
+| Espaço | 2 GB | 100 GB, mais pacotes de 100 GB por R$ 29 |
+| Pessoas na equipe | Sem limite | Sem limite |
+| Senha nos links | Não | Sim |
+| Pedidos automáticos todo mês | Não | Sim |
+| Emails por dia | 50 | 500 |
+
+1. Só a pessoa titular assina, muda o espaço ou cancela, em Plano. Quem administra vê.
+2. Aumentar o espaço vale na hora e cobra os dias que faltam. Diminuir vale na renovação.
+3. Cancelar mantém tudo até o fim do período pago. Depois a conta volta ao grátis: nenhum arquivo é apagado, links com senha continuam protegidos, os pedidos automáticos param e, acima do limite, só não entram arquivos novos.
+4. Contas criadas pelo terminal usam o plano `pilot`, sem limites e sem cobrança.
+
+**Ainda não há provedor de pagamento.** `BILLING=simulated` permite assinar sem cobrar e só serve para uso local. `deploy/compose.yml` não repassa essa variável, então no servidor ninguém consegue assinar. Ligar um provedor exige cobrar em `subscribe` e `setPacks`, trocar `renewNext` pelos avisos de pagamento dele e tratar pagamento recusado (`lib/billing.ts`).
 
 ## Excluir de vez
 

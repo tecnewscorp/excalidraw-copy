@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 process.loadEnvFile('.env');
+process.env.BILLING = 'simulated';
 // Banco separado: os testes nunca tocam os dados de desenvolvimento.
 for (const k of ['DATABASE_ADMIN_URL', 'DATABASE_URL', 'WORKER_DATABASE_URL']) {
   const u = new URL(process.env[k]!);

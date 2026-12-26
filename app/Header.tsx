@@ -19,6 +19,7 @@ export function Header({ me, orgs }: { me: { name: string; role: string; orgId: 
         <Link key={href} href={href} aria-current={(href === '/' ? path === '/' : path.startsWith(href)) ? 'page' : undefined}>{label}</Link>
       ))}</nav>
       {me.role !== 'member' && <Link className="team" href="/equipe" aria-current={path === '/equipe' ? 'page' : undefined}>Equipe</Link>}
+      {me.role !== 'member' && <Link className="team" href="/plano" aria-current={path === '/plano' ? 'page' : undefined}>Plano</Link>}
       <span className="who">{me.name}</span>
       <button onClick={async () => { await api('/api/session', 'DELETE').catch(() => {}); location.assign('/entrar'); }}>Sair</button>
     </header>

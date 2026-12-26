@@ -7,10 +7,11 @@ import { formatDay, formatPeriod } from '../../../../lib/dates.ts';
 import { api } from '../../../client.ts';
 import { ContactFields } from '../../../ContactFields.tsx';
 import { RequestTable, type Summary } from '../../../RequestTable.tsx';
+import { PLANS } from '../../../../lib/plan.ts';
 import { useLoad } from '../../../useLoad.ts';
 
 type Details = {
-  name: string; level: number; folderId: string; taxId: string; contactName: string; contactEmail: string; requests: Summary[];
+  name: string; level: number; folderId: string; taxId: string; contactName: string; contactEmail: string; requests: Summary[]; monthly: boolean;
   routines: { id: string; title: string; items: string[]; dueDay: number; active: boolean; nextOpens: string }[];
 };
 
@@ -19,7 +20,7 @@ function months() {
   return Array.from({ length: 13 }, (_, i) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1)).toISOString().slice(0, 7));
 }
 
-function AskForm({ onSubmit, onBack }: { onSubmit: (path: string, body: object) => void; onBack: () => void }) {
+function AskForm({ canRepeat, onSubmit, onBack }: { canRepeat: boolean; onSubmit: (path: string, body: object) => void; onBack: () => void }) {
   const [monthly, setMonthly] = useState(false);
   const [title, setTitle] = useState(CHECKLISTS[0]!.title);
   const [items, setItems] = useState(CHECKLISTS[0]!.items.join('\n'));
@@ -38,8 +39,9 @@ function AskForm({ onSubmit, onBack }: { onSubmit: (path: string, body: object) 
       <label>Nome do pedido<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} /></label>
       <label>O que você precisa, um item por linha<textarea rows={7} value={items} onChange={(e) => setItems(e.target.value)} required /></label>
       <fieldset><legend>Quando pedir</legend>
-        <label><input type="radio" name="when" checked={monthly} onChange={() => setMonthly(true)} />Todo mês</label>
+        <label><input type="radio" name="when" checked={monthly} disabled={!canRepeat} onChange={() => setMonthly(true)} />Todo mês</label>
         <label><input type="radio" name="when" checked={!monthly} onChange={() => setMonthly(false)} />Só uma vez</label>
+        {!canRepeat && <p className="hint">Repetir o pedido todo mês faz parte do plano {PLANS.pro.name}.</p>}
       </fieldset>
       {monthly
         ? <label>Dia do prazo<select name="dueDay" defaultValue={5}>{Array.from({ length: 28 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
@@ -66,7 +68,7 @@ export default function Page() {
       </div>
       <p className="lead">{d.contactName}, {d.contactEmail}. <Link href={`/?pasta=${d.folderId}`}>Abrir pasta</Link></p>
       {error && <p role="alert" className="error">{error}</p>}
-      {form === 'ask' && <><h2>Pedir arquivos</h2><AskForm onBack={() => setForm(null)} onSubmit={async (path, body) => { if (await act(() => api(`/api/clients/${id}/${path}`, 'POST', body))) setForm(null); }} /></>}
+      {form === 'ask' && <><h2>Pedir arquivos</h2><AskForm canRepeat={d.monthly} onBack={() => setForm(null)} onSubmit={async (path, body) => { if (await act(() => api(`/api/clients/${id}/${path}`, 'POST', body))) setForm(null); }} /></>}
       {form === 'contact' && <><h2>Editar contato</h2><form className="form" onSubmit={async (e) => {
         e.preventDefault();
         const body = Object.fromEntries(new FormData(e.currentTarget));
@@ -75,8 +77,8 @@ export default function Page() {
 
       {d.routines.length > 0 && <><h2>Pedidos mensais</h2>
         <ul className="rows">{d.routines.map((r) => <li key={r.id} className="review">
-          <div><strong>{r.title}</strong><p>{r.items.length === 1 ? '1 item' : `${r.items.length} itens`}, prazo no dia {r.dueDay}. {r.active ? `Próximo pedido em ${formatDay(r.nextOpens)}.` : 'Pausado.'}</p></div>
-          {canEdit && <div className="actions"><button onClick={() => act(() => api(`/api/routines/${r.id}`, 'PATCH', { active: !r.active }))}>{r.active ? 'Pausar' : 'Reativar'}</button></div>}
+          <div><strong>{r.title}</strong><p>{r.items.length === 1 ? '1 item' : `${r.items.length} itens`}, prazo no dia {r.dueDay}. {!d.monthly ? `Parado: pedidos automáticos fazem parte do plano ${PLANS.pro.name}.` : r.active ? `Próximo pedido em ${formatDay(r.nextOpens)}.` : 'Pausado.'}</p></div>
+          {canEdit && (d.monthly || r.active) && <div className="actions"><button onClick={() => act(() => api(`/api/routines/${r.id}`, 'PATCH', { active: !r.active }))}>{r.active ? 'Pausar' : 'Reativar'}</button></div>}
         </li>)}</ul></>}
       <h2>Pedidos</h2>
       {d.requests.length ? <RequestTable rows={d.requests} showClient={false} /> : <p className="lead">Nenhum até agora.</p>}

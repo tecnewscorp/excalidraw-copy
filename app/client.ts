@@ -53,9 +53,9 @@ export async function sendFile(file: File, target: { begin: string; base: string
 }
 
 export const formatSize = (n: number) => {
-  const units = ['B', 'KB', 'MB', 'GB'];
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
-  while (n >= 1024 && i < 3) { n /= 1024; i++; }
+  while (n >= 1024 && i < 4) { n /= 1024; i++; }
   return `${n.toLocaleString('pt-BR', { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
 };
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;

@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { record, transaction, type Tx } from './db.ts';
 import { AppError, notFound } from './errors.ts';
 import { MANAGER, requireNode } from './nodes.ts';
+import { hasFeature, requireFeature } from './plan.ts';
 import { mac, macMatches } from './secret.ts';
 import { linkMatches, readLink, signedUrl } from './signed-link.ts';
 import { signDownload } from './storage.ts';
@@ -22,6 +23,7 @@ const passwordMatches = async (password: string, stored: string) => {
 /** Um link dá acesso a quem está fora: exige o mesmo nível de quem concede acessos. */
 export async function createShare(tx: Tx, nodeId: string, o: { days: number | null; password: string }) {
   await requireNode(tx, nodeId, MANAGER);
+  if (o.password) await requireFeature(tx.q, tx.session.orgId, 'sharePassword');
   const { rows } = await tx.q(`insert into share_links (org_id, node_id, created_by, expires_at, password_hash)
     values ($1, $2, $3, now() + $4 * interval '1 day', $5) returning id`,
     [tx.session.orgId, nodeId, tx.session.userId, o.days, o.password ? await hashPassword(o.password) : null]);
@@ -34,7 +36,7 @@ export async function listShares(tx: Tx, nodeId: string) {
   const { rows } = await tx.q(`select s.id, s.expires_at as "expiresAt", s.password_hash is not null as password, s.downloads, u.name as author
     from share_links s left join users u on u.id = s.created_by
     where s.node_id = $1 and s.revoked_at is null and (s.expires_at is null or s.expires_at > now()) order by s.created_at desc`, [nodeId]);
-  return { shares: rows.map((s) => ({ ...s, url: signedUrl('share', s.id) })) };
+  return { shares: rows.map((s) => ({ ...s, url: signedUrl('share', s.id) })), canPassword: await hasFeature(tx.q, tx.session.orgId, 'sharePassword') };
 }
 
 export async function revokeShare(tx: Tx, id: string) {

@@ -1,7 +1,7 @@
 import { isUniqueViolation, record, type Tx } from './db.ts';
 import { conflict, invalid, notFound } from './errors.ts';
 import { cleanName, createFolder, EDITOR, requireNode, VIEWER } from './nodes.ts';
-import { requireEmails } from './plan.ts';
+import { hasFeature, requireEmails, requireFeature } from './plan.ts';
 import { openRequest } from './open-request.ts';
 import { signedUrl } from './signed-link.ts';
 import { cleanTaxId } from './taxid.ts';
@@ -80,7 +80,7 @@ export async function clientDetails(tx: Tx, id: string) {
   const requests = await tx.q(`${SUMMARY} where r.client_id = $1 group by r.id, c.name order by r.period desc, r.created_at desc limit 60`, [id]);
   return {
     id, name: c.name, level: c.level, folderId: c.folder_id, taxId: c.tax_id ?? '', contactName: c.contact_name, contactEmail: c.contact_email,
-    routines: routines.rows, requests: requests.rows,
+    routines: routines.rows, requests: requests.rows, monthly: await hasFeature(tx.q, tx.session.orgId, 'monthlyRequests'),
   };
 }
 
@@ -98,6 +98,7 @@ export async function createRequest(tx: Tx, clientId: string, r: { title: string
 /** Rotina mensal: no dia 1 abre a competência do mês anterior, com prazo no dia escolhido. */
 export async function createRoutine(tx: Tx, clientId: string, r: { title: string; dueDay: number; items: string[] }) {
   await requireClient(tx, clientId, EDITOR);
+  await requireFeature(tx.q, tx.session.orgId, 'monthlyRequests');
   // Se o prazo deste mês já passou, a primeira solicitação fica para o próximo ciclo.
   await tx.q(`insert into routines (org_id, client_id, owner_id, title, items, due_day, last_period)
     select $1, $2, $3, $4, $5, $6::int, (date_trunc('month', ${TODAY})
@@ -105,13 +106,16 @@ export async function createRoutine(tx: Tx, clientId: string, r: { title: string
     [tx.session.orgId, clientId, tx.session.userId, r.title, cleanItems(r.items), r.dueDay]);
 }
 
+/** Meses em que as rotinas ficaram paradas não são cobrados de uma vez. Sem id, vale para todas da conta. */
+export const skipMissedMonths = (tx: Tx, id: string | null = null) => tx.q(`update routines set last_period = greatest(last_period, (date_trunc('month', ${TODAY})
+    - case when extract(day from ${TODAY}) > due_day then interval '1 month' else interval '2 months' end)::date) where $1::uuid is null or id = $1`, [id]);
+
 export async function setRoutineActive(tx: Tx, id: string, active: boolean) {
-  const { rows } = await tx.q('select client_id from routines where id = $1', [id]);
+  const { rows } = await tx.q('select client_id, active from routines where id = $1', [id]);
   if (!rows[0]) throw notFound();
   await requireClient(tx, rows[0].client_id, EDITOR);
-  // Ao reativar, meses parados não são cobrados de uma vez.
-  await tx.q(`update routines set last_period = greatest(last_period, (date_trunc('month', ${TODAY})
-    - case when extract(day from ${TODAY}) > due_day then interval '1 month' else interval '2 months' end)::date) where id = $1 and not active and $2`, [id, active]);
+  if (active) await requireFeature(tx.q, tx.session.orgId, 'monthlyRequests');
+  if (active && !rows[0].active) await skipMissedMonths(tx, id);
   await tx.q('update routines set active = $2 where id = $1', [id, active]);
 }
 

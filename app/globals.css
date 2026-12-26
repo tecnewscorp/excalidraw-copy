@@ -161,3 +161,12 @@ td.pick { position: relative; padding-left: 3rem; }
 .mover .path { overflow-wrap: anywhere; } .mover ul { overflow: auto; border-block: 1px solid var(--steel-light); min-height: 12rem; max-height: 45dvh; }
 .mover li { padding: .2rem .4rem; border-bottom: 1px solid var(--steel-light); } .mover li.hint { padding: 1rem .4rem; border: 0; } .mover .item:disabled { opacity: .5; }
 .warn { padding: .6rem .9rem; border-left: 4px solid var(--danger); background: #f8ebea; } .mover button:disabled { cursor: default; } .mover .primary:disabled { background: var(--steel-light); border-color: var(--steel-light); color: var(--muted); }
+
+/* Plano */
+.note { margin: .75rem 0 1rem; padding: .6rem .9rem; background: var(--steel-light); }
+.page h1 + .lead, .usage { margin-top: .5rem; } .page .warn { margin-top: 1rem; }
+.compare { max-width: 44rem; margin-top: 1.5rem; } .compare th[scope=row] { color: var(--ink); font-size: 1rem; } .compare td, .compare th { padding-block: .7rem; } .compare thead th { font-size: 1.125rem; font-weight: 650; color: var(--ink); }
+.order { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-top: 1rem; } .order button:not(.primary) { border-color: #9db4b4; background: var(--sheet); }
+.packs { display: grid; gap: .3rem; font-weight: 500; } .packs select { min-height: 2.75rem; padding: .4rem .75rem; border: 1px solid #7d9797; border-radius: 4px; background: var(--sheet); max-width: 100%; }
+.charges { max-width: 44rem; } .charges .num { font-variant-numeric: normal; white-space: nowrap; }
+.order .primary, .order button { min-height: 2.75rem; }
