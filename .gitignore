@@ -7,3 +7,4 @@ next-env.d.ts
 .dev/
 deploy/.env.production
 public/pdfjs/
+comparacao-ia.md

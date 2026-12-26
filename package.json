@@ -15,6 +15,7 @@
     "db:migrate": "node --env-file=.env scripts/migrate.ts",
     "dev:setup": "node scripts/dev-env.ts && node --env-file=.env scripts/dev-setup.ts",
     "org:create": "node --env-file=.env scripts/org-create.ts",
+    "ai:check": "node scripts/ai-check.ts",
     "worker": "node --env-file=.env scripts/worker.ts"
   },
   "dependencies": {

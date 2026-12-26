@@ -42,6 +42,8 @@ Ao visualizar um PDF ou arquivo de texto, a equipe clica em **Perguntar** e rece
 
 `AI=simulated` mostra a tela com respostas de mentira, sem rede. Para respostas reais: `AI=on`, `AI_MODEL` com o identificador do modelo e `ANTHROPIC_API_KEY`. Sem os três, o botão não aparece.
 
+Para comparar modelos antes de escolher, `npm run ai:check -- MODELO:ENTRADA:SAIDA:CACHE` faz 20 perguntas com gabarito sobre documentos fictícios (`scripts/ai-check`). Os preços são em dólares por milhão de tokens. Usa a API de verdade e gasta créditos. A chave é pedida na hora e não fica gravada; as respostas saem em `comparacao-ia.md`.
+
 Custo por conta: some os quatro campos de tokens de `questions`, cada um com o preço do modelo usado.
 
 ## Pedidos de arquivos
