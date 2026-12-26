@@ -71,10 +71,12 @@ export async function discard(key: string, uploadId: string) {
   await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
-export const signDownload = async (key: string, name: string) =>
+/** Vale 60 segundos. O tipo só é informado na visualização e vem da lista de lib/preview.ts. */
+export const signDownload = async (key: string, name: string, type?: string) =>
   forBrowser(await getSignedUrl(s3, new GetObjectCommand({
     Bucket: bucket, Key: key,
     ResponseContentDisposition: attachment(name),
+    ...(type && { ResponseContentType: type }),
   }), { expiresIn: 60 }));
 
 export async function readObject(key: string) {

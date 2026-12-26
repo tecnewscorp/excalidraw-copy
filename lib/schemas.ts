@@ -12,3 +12,6 @@ export const upload = z.object({
   mime: z.string().max(255).regex(/^[\w.+-]+\/[\w.+-]+$/).catch('application/octet-stream'),
   lastModified: z.number().int().min(0),
 });
+
+export const versionParam = (req: { nextUrl: URL }) =>
+  z.coerce.number().int().positive().max(2 ** 31 - 1).optional().parse(req.nextUrl.searchParams.get('version') ?? undefined);

@@ -7,7 +7,7 @@ import { MANAGER, requireNode } from './nodes.ts';
 import { mac, macMatches } from './secret.ts';
 import { linkMatches, readLink, signedUrl } from './signed-link.ts';
 import { signDownload } from './storage.ts';
-import { requireSafe } from './uploads.ts';
+import { requirePreview, requireSafe } from './uploads.ts';
 
 const derive = promisify(scrypt) as (password: string, salt: Buffer, size: number) => Promise<Buffer>;
 const hashPassword = async (password: string) => {
@@ -105,13 +105,28 @@ export async function unlockShare(token: string, password: string) {
   return `${PASS_COOKIE}=${outcome.pass}; Path=/api/share/${token}; HttpOnly; SameSite=Lax; Max-Age=${PASS_SECONDS}${process.env.APP_ORIGIN?.startsWith('https:') ? '; Secure' : ''}`;
 }
 
-export const shareDownload = (token: string, pass: string | undefined, nodeId: string, confirmed: boolean) => withLink(token, async (tx, gate) => {
+async function openShared(tx: ShareTx, gate: Gate, pass: string | undefined, nodeId: string, confirmed: boolean) {
   if (!isOpen(gate, pass)) throw new AppError(403, 'Este link pede uma senha. Abra o link de novo para digitar.');
-  const { rows: [v] } = await tx.q(`select n.name, v.storage_key, v.number, v.scan from nodes n
+  const { rows: [v] } = await tx.q(`select n.name, v.storage_key as key, v.number, v.scan, v.size from nodes n
     join versions v on v.id = n.current_version_id where n.id = $1`, [nodeId]);
   if (!v) throw notFound();
   requireSafe(v.scan, confirmed);
+  return v as { name: string; key: string; number: number; size: number };
+}
+
+const recordVisit = (tx: ShareTx, type: 'share.downloaded' | 'share.viewed', nodeId: string, version: number) =>
+  tx.q('insert into events (org_id, node_id, type, data) values ($1, $2, $3, $4)', [tx.orgId, nodeId, type, { version }]);
+
+export const shareDownload = (token: string, pass: string | undefined, nodeId: string, confirmed: boolean) => withLink(token, async (tx, gate) => {
+  const v = await openShared(tx, gate, pass, nodeId, confirmed);
   await tx.q('update share_links set downloads = downloads + 1');
-  await tx.q("insert into events (org_id, node_id, type, data) values ($1, $2, 'share.downloaded', $3)", [tx.orgId, nodeId, { version: v.number }]);
-  return signDownload(v.storage_key, v.name);
+  await recordVisit(tx, 'share.downloaded', nodeId, v.number);
+  return signDownload(v.key, v.name);
+});
+
+export const sharePreview = (token: string, pass: string | undefined, nodeId: string, confirmed: boolean) => withLink(token, async (tx, gate) => {
+  const v = await openShared(tx, gate, pass, nodeId, confirmed);
+  const { type } = requirePreview(v.name, Number(v.size));
+  await recordVisit(tx, 'share.viewed', nodeId, v.number);
+  return { url: await signDownload(v.key, v.name, type) };
 });

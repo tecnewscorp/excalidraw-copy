@@ -2,8 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate, formatSize, sendFile } from './client.ts';
 import { Card } from './Card.tsx';
+import { Viewer, canPreview } from './Viewer.tsx';
+import type { Scan } from './FileLink.tsx';
 
-type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; version: number | null; level: number };
+type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; scan: Scan | null; version: number | null; level: number };
 type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number };
 type Sending = { key: number; name: string; ratio: number; error?: string };
 
@@ -13,6 +15,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
   const [parent, setParent] = useState<string | null>(folder);
   const [data, setData] = useState<Folder | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Item | null>(null);
   const [error, setError] = useState('');
   const [sending, setSending] = useState<Sending[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -110,7 +113,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
           <thead><tr><th>Nome</th><th className="wide">Alterado</th><th className="wide num">Tamanho</th><th><span className="sr">Ações</span></th></tr></thead>
           <tbody>{data.items.map((it) => (
             <tr key={it.id} aria-selected={selected === it.id}>
-              <td><button className={`item ${it.kind}`} disabled={inTrash} onClick={() => (it.kind === 'folder' ? go(it.id) : setSelected(it.id))}>
+              <td><button className={`item ${it.kind}`} disabled={inTrash} onClick={() => (it.kind === 'folder' ? go(it.id) : canPreview(it) ? setViewing(it) : setSelected(it.id))}>
                 <span>{it.name}</span>{(it.version ?? 0) > 1 && <small>versão {it.version}</small>}
               </button></td>
               <td className="wide">{formatDate(it.deletedAt ?? it.updatedAt)}</td>
@@ -122,6 +125,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
         </table>}
       </main>
 
+      {viewing && <Viewer file={{ id: viewing.id, name: viewing.name, size: viewing.size, scan: viewing.scan }} onClose={() => setViewing(null)} />}
       {selected && <Card key={selected} id={selected} onClose={() => setSelected(null)} onChange={load} />}
     </div>
   );

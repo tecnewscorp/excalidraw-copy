@@ -108,6 +108,21 @@ td .sub { display: block; color: var(--muted); font-size: .875rem; }
 .shared .button.item { cursor: default; } .shared .button.item:hover span { text-decoration: none; }
 .row-actions .button { border-color: #9db4b4; background: var(--sheet); color: inherit; }
 
+.versions .link { color: var(--steel); text-decoration: underline; text-underline-offset: .2em; padding: 0; min-height: 2rem; }
+
+/* Visualizador: a mesa escurece e o documento fica em primeiro plano. */
+.viewer { width: 100dvw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0f2a30; color: var(--ink); }
+.viewer[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.viewer header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 1.25rem; background: var(--steel); color: #fff; }
+.viewer h2 { margin: 0; font-size: 1.0625rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.viewer header .actions { flex-wrap: nowrap; } .viewer header .actions > * { color: var(--ink); } .viewer :focus-visible { outline-color: #fff; } .viewer .stage:focus-visible { outline-offset: -3px; }
+.stage { overflow: auto; padding: 1.25rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.stage > * { flex: none; max-width: 100%; }
+.stage img { margin: auto; max-height: 100%; background: var(--sheet); }
+.stage canvas { width: 100%; max-width: 56rem; background: var(--sheet); }
+.stage pre { width: 100%; max-width: 56rem; margin: 0; padding: 1.5rem; background: var(--sheet); font: .9375rem/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stage .notice { margin: auto; color: #fff; text-align: center; max-width: 26rem; } .stage .notice p { margin-bottom: 1rem; } .stage .notice .primary { background: var(--sheet); color: var(--ink); }
+
 /* Portal do cliente: feito para o celular de quem não usa o sistema todo dia. */
 .portal { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; font-size: 1.0625rem; }
 .portal .office-name { color: var(--steel); font-weight: 650; margin-bottom: 1.75rem; }
@@ -123,6 +138,7 @@ td .sub { display: block; color: var(--muted); font-size: .875rem; }
   .card { position: fixed; inset: 0; overflow: auto; border: 0; z-index: 1; }
   .wide, .org, .who { display: none; }
   .top, .files { padding-inline: 1rem; } .top nav { order: 1; margin: 0; width: 100%; } .top nav { justify-content: space-between; gap: 0; } .top nav a { padding-inline: .5rem; font-size: .9375rem; } .brand { margin-right: auto; }
+  .viewer header { padding-inline: .75rem; gap: .5rem; } .stage { padding: .5rem; }
   .form .pair { grid-template-columns: 1fr; }
   .review { grid-template-columns: 1fr; }
 }

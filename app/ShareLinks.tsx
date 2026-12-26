@@ -39,7 +39,7 @@ export function ShareLinks({ id, kind, onChange }: { id: string; kind: 'folder' 
             <div className="actions"><button className="primary">Criar link</button><button type="button" onClick={() => setCreating(false)}>Voltar</button></div>
           </form>
         : <div className="actions"><button onClick={() => setCreating(true)}>Criar link</button></div>}
-      <p className="hint">{kind === 'folder' ? 'Quem tiver o link vê e baixa tudo que está ou entrar nesta pasta, sem poder alterar.' : 'Quem tiver o link baixa a versão atual, sem poder alterar.'}</p>
+      <p className="hint">{kind === 'folder' ? 'Quem tiver o link vê e baixa tudo que está ou entrar nesta pasta, sem poder alterar.' : 'Quem tiver o link vê e baixa a versão atual, sem poder alterar.'}</p>
     </section>
   );
 }

@@ -9,7 +9,7 @@ Um servidor com Docker roda tudo: aplicação, tarefas, banco, antivírus, HTTPS
 3. **Storage (R2):** dois buckets privados, um para arquivos e outro para backup, e uma chave com leitura e escrita de objetos só nesses dois.
 4. **CORS do bucket de arquivos**, com o seu endereço:
    ```json
-   [{"AllowedOrigins":["https://SEU_ENDERECO"],"AllowedMethods":["PUT"],"AllowedHeaders":["*"]}]
+   [{"AllowedOrigins":["https://SEU_ENDERECO"],"AllowedMethods":["GET","PUT"],"AllowedHeaders":["*"]}]
    ```
 5. **Email:** domínio verificado na Resend e uma chave só de envio.
 

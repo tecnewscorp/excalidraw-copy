@@ -116,7 +116,7 @@ export async function setRoutineActive(tx: Tx, id: string, active: boolean) {
 export async function requestDetails(tx: Tx, id: string) {
   const { request: r, client } = await requireRequest(tx, id, VIEWER);
   const items = await tx.q(`select i.id, i.label, i.status, i.note,
-    coalesce((select json_agg(json_build_object('id', n.id, 'name', n.name, 'scan', v.scan) order by f.created_at)
+    coalesce((select json_agg(json_build_object('id', n.id, 'name', n.name, 'scan', v.scan, 'size', v.size) order by f.created_at)
       from item_files f join nodes n on n.id = f.node_id join versions v on v.id = n.current_version_id where f.item_id = i.id and n.deleted_at is null), '[]') as files
     from request_items i where i.request_id = $1 order by i.position`, [id]);
   const emails = await tx.q('select id, kind, status, coalesce(sent_at, next_attempt_at) as at from emails where request_id = $1 order by created_at desc', [id]);

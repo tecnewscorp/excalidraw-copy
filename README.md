@@ -15,6 +15,10 @@ npm run demo
 
 A demonstração usa dados de exemplo, não envia emails e deixa o antivírus desligado. Não coloque arquivos reais nela.
 
+## Visualizar
+
+Clique no nome de um PDF (até 50 MB), imagem (até 30 MB) ou texto (até 1 MB) para abrir sem baixar. Vale na lista, na ficha com versões antigas, nos pedidos e na página do link. Os demais formatos só baixam.
+
 ## Compartilhar por link
 
 Na ficha de um arquivo ou pasta, quem gerencia o item cria um link com validade e senha opcionais. Quem recebe vê e baixa, sem conta e sem poder alterar. Desativar, vencer ou mover o item para a lixeira corta o acesso na hora. Os downloads aparecem no histórico do arquivo.
@@ -70,6 +74,7 @@ npm run org:create -- "Empresa Modelo" pessoa@email.com "Nome da pessoa"
 11. **Antivírus fecha por padrão.** Nenhum arquivo é baixado antes da verificação; se o ClamAV cair, os downloads esperam. Acima de 500 MB, ou compactado demais, exige confirmação de quem baixa.
 12. **Compartilhamento com papel próprio.** O link público usa `acervo_share`, que pela RLS só lê o item compartilhado, o que está dentro dele e a versão atual de cada arquivo. O link vale até ser desativado, mesmo que quem o criou perca o acesso.
 13. **Senha do link** guardada com scrypt. Vinte erros seguidos travam o link por 15 minutos, além do limite por IP.
+14. **Visualizar sem executar.** O storage entrega tudo como anexo. A página desenha o PDF em canvas (pdf.js), a imagem em `<img>` e o texto como texto puro. O tipo sai da lista em `lib/preview.ts`, nunca do que o remetente declarou. HTML e SVG só baixam.
 
 ## Publicar
 

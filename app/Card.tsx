@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { FileLink, type Scan } from './FileLink.tsx';
+import { Viewer, canPreview, type Viewable } from './Viewer.tsx';
 import { ShareLinks } from './ShareLinks.tsx';
 import { api, formatDate, formatSize } from './client.ts';
 
@@ -17,6 +18,8 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   'version.hashed': (d) => `versão ${d.version} registrada`,
   'version.infected': (d) => `versão ${d.version} bloqueada pelo antivírus (${d.signature})`,
   'file.downloaded': (d) => `baixou a versão ${d.version}`,
+  'file.viewed': (d) => `visualizou a versão ${d.version}`,
+  'share.viewed': (d) => `visualizou a versão ${d.version} por um link`,
   'node.renamed': (d) => `renomeou de "${d.from}" para "${d.to}"`,
   'node.moved': () => 'moveu de lugar',
   'node.trashed': () => 'enviou para a lixeira',
@@ -36,6 +39,7 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
 export function Card({ id, onClose, onChange }: { id: string; onClose: () => void; onChange: () => Promise<void> }) {
   const [d, setD] = useState<Details | null>(null);
   const [error, setError] = useState('');
+  const [viewing, setViewing] = useState<Viewable | null>(null);
   const load = useCallback(async () => {
     try { setD(await api<Details>(`/api/nodes/${id}`)); } catch (e) { setError((e as Error).message); }
   }, [id]);
@@ -54,6 +58,9 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
     await onChange();
   };
 
+  const asViewable = (v: Details['versions'][number]): Viewable => ({ id, name: d!.name, size: v.size, scan: v.scan, version: v.number });
+  const current = d?.versions[0] && asViewable(d.versions[0]);
+
   return (
     <aside className="card" aria-label="Ficha do item">
       <button className="close" onClick={onClose}>Fechar</button>
@@ -61,7 +68,8 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
       {d && <>
         <h2>{d.name}</h2>
         <div className="actions">
-          {d.kind === 'file' && (d.versions[0]?.scan === 'clean' || d.versions[0]?.scan === 'unscanned') && <FileLink id={id} scan={d.versions[0].scan} className="button primary">Baixar</FileLink>}
+          {current && canPreview(current) && <button className="primary" onClick={() => setViewing(current)}>Visualizar</button>}
+          {d.kind === 'file' && (d.versions[0]?.scan === 'clean' || d.versions[0]?.scan === 'unscanned') && <FileLink id={id} scan={d.versions[0].scan} className="button">Baixar</FileLink>}
           {d.level >= 2 && <button onClick={() => {
             const name = prompt('Novo nome', d.name);
             if (name && name !== d.name) void act(() => api(`/api/nodes/${id}`, 'PATCH', { name }));
@@ -75,8 +83,9 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
 
         {d.kind === 'file' && <section>
           <h3>Versões</h3>
-          <ol className="versions">{d.versions.map((v) => <li key={v.id}>
+          <ol className="versions">{d.versions.map((v, i) => <li key={v.id}>
             <div><FileLink id={id} version={v.number} scan={v.scan}>Versão {v.number}</FileLink> <span>{formatSize(v.size)}</span></div>
+            {i > 0 && canPreview(asViewable(v)) && <button className="link" onClick={() => setViewing(asViewable(v))}>Visualizar versão {v.number}</button>}
             <p>{v.author ?? 'Pessoa removida'}, {formatDate(v.createdAt)}</p>
             {v.sha256
               ? <p className="stamp"><b>Registrado</b><code title="SHA 256 calculado no servidor">{v.sha256.match(/.{1,8}/g)!.join(' ')}</code></p>
@@ -99,9 +108,10 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
 
         {d.events && <section>
           <h3>Histórico</h3>
-          <ul className="events">{d.events.map((e) => <li key={e.id}><time>{formatDate(e.createdAt)}</time> <span>{e.actor ?? (e.type === 'share.downloaded' ? 'Visitante' : 'Sistema:')} {EVENT[e.type]?.(e.data) ?? e.type}</span></li>)}</ul>
+          <ul className="events">{d.events.map((e) => <li key={e.id}><time>{formatDate(e.createdAt)}</time> <span>{e.actor ?? (e.type.startsWith('share.') ? 'Visitante' : 'Sistema:')} {EVENT[e.type]?.(e.data) ?? e.type}</span></li>)}</ul>
         </section>}
       </>}
+      {viewing && <Viewer file={viewing} onClose={() => { setViewing(null); void load(); }} />}
     </aside>
   );
 }

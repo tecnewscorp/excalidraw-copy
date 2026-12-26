@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { FileLink, type Scan } from '../../FileLink.tsx';
+import { Viewer, canPreview } from '../../Viewer.tsx';
 import { api, formatDate, formatSize } from '../../client.ts';
 import { useLoad } from '../../useLoad.ts';
 
@@ -10,6 +11,7 @@ type View = { locked: true } | { locked: false; org: string; expiresAt: string |
 export function Shared({ token }: { token: string }) {
   const base = `/api/share/${token}`;
   const [folder, setFolder] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Item | null>(null);
   const { data: d, error, act } = useLoad<View>(folder ? `${base}?folder=${folder}` : base);
   const alert = error && <p role="alert" className="error">{error}</p>;
   if (!d) return alert || null;
@@ -36,11 +38,13 @@ export function Shared({ token }: { token: string }) {
       <tbody>{d.items.map((i) => <tr key={i.id}>
         <td>{i.kind === 'folder'
           ? <button className="item folder" onClick={() => setFolder(i.id)}><span>{i.name}</span></button>
+          : canPreview(i) ? <button className="item file" onClick={() => setViewing(i)}><span>{i.name}</span></button>
           : <span className="button item file"><span>{i.name}</span></span>}</td>
         <td className="wide">{formatDate(i.updatedAt)}</td>
         <td className="wide num">{i.size === null ? '' : formatSize(i.size)}</td>
         <td className="row-actions">{i.kind === 'file' && i.scan && <FileLink id={i.id} scan={i.scan} base={`${base}/nodes`} className="button">Baixar</FileLink>}</td>
       </tr>)}</tbody>
     </table>}
+    {viewing && <Viewer file={viewing} base={`${base}/nodes`} onClose={() => setViewing(null)} />}
   </>;
 }

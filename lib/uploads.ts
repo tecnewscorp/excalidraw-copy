@@ -1,3 +1,4 @@
+import { previewOf } from './preview.ts';
 import { randomUUID } from 'node:crypto';
 import { isUniqueViolation, record, type Tx } from './db.ts';
 import type { Query } from './pgtypes.ts';
@@ -129,15 +130,32 @@ export function requireSafe(scan: string, confirmed: boolean) {
   if (scan === 'unscanned' && !confirmed) throw conflict('Este arquivo não pôde ser verificado. Volte e confirme o download.');
 }
 
-export async function downloadUrl(tx: Tx, nodeId: string, number?: number, confirmed = false) {
+async function openVersion(tx: Tx, nodeId: string, number: number | undefined, confirmed: boolean) {
   const node = await requireNode(tx, nodeId, VIEWER);
-  const { rows } = await tx.q(number
-    ? 'select storage_key, number, scan from versions where node_id = $1 and number = $2'
-    : 'select v.storage_key, v.number, v.scan from versions v join nodes n on n.current_version_id = v.id where n.id = $1',
+  const { rows: [v] } = await tx.q(number
+    ? 'select storage_key, number, scan, size from versions where node_id = $1 and number = $2'
+    : 'select v.storage_key, v.number, v.scan, v.size from versions v join nodes n on n.current_version_id = v.id where n.id = $1',
     number ? [nodeId, number] : [nodeId]);
-  if (!rows[0]) throw notFound();
-  const { scan } = rows[0];
-  requireSafe(scan, confirmed);
-  await record(tx, 'file.downloaded', nodeId, { version: rows[0].number, ...(scan === 'unscanned' && { unscanned: true }) });
-  return signDownload(rows[0].storage_key, node.name);
+  if (!v) throw notFound();
+  requireSafe(v.scan, confirmed);
+  return { name: node.name, key: v.storage_key as string, size: Number(v.size), event: { version: v.number, ...(v.scan === 'unscanned' && { unscanned: true }) } };
+}
+
+export async function downloadUrl(tx: Tx, nodeId: string, number?: number, confirmed = false) {
+  const v = await openVersion(tx, nodeId, number, confirmed);
+  await record(tx, 'file.downloaded', nodeId, v.event);
+  return signDownload(v.key, v.name);
+}
+
+export function requirePreview(name: string, size: number) {
+  const preview = previewOf(name, size);
+  if (!preview) throw new AppError(415, 'Este arquivo não tem visualização. Baixe para abrir.');
+  return preview;
+}
+
+export async function previewUrl(tx: Tx, nodeId: string, number?: number, confirmed = false) {
+  const v = await openVersion(tx, nodeId, number, confirmed);
+  const { type } = requirePreview(v.name, v.size);
+  await record(tx, 'file.viewed', nodeId, v.event);
+  return { url: await signDownload(v.key, v.name, type) };
 }

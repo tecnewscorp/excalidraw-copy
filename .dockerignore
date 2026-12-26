@@ -8,3 +8,4 @@ deploy
 tests
 node_modules
 *.tsbuildinfo
+public/pdfjs

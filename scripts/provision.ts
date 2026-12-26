@@ -16,9 +16,9 @@ export async function provisionDatabase() {
   await db.end();
 }
 
-const rule = () => ({ AllowedOrigins: [process.env.APP_ORIGIN!], AllowedMethods: ['PUT'], AllowedHeaders: ['*'] });
+const rule = () => ({ AllowedOrigins: [process.env.APP_ORIGIN!], AllowedMethods: ['GET', 'PUT'], AllowedHeaders: ['*'] });
 
-/** O navegador envia direto ao storage, então o bucket precisa aceitar a origem do Acervo. */
+/** O navegador envia e lê direto no storage, então o bucket precisa aceitar a origem do Acervo. */
 export const allowBrowserUploads = () =>
   s3.send(new PutBucketCorsCommand({ Bucket: bucket, CORSConfiguration: { CORSRules: [rule()] } }));
 
@@ -36,8 +36,8 @@ if (import.meta.main) {
   } catch (e) {
     // Chaves restritas a objetos (o recomendado) não alteram a configuração do bucket.
     const current = await s3.send(new GetBucketCorsCommand({ Bucket: bucket })).catch(() => null);
-    if (!current?.CORSRules?.some((r) => r.AllowedOrigins?.includes(process.env.APP_ORIGIN!)))
-      console.warn(`ATENÇÃO: não consegui configurar o CORS do bucket ${bucket} (${(e as Error).name}). Confira no painel do storage se esta regra existe, ou os envios vão falhar:\n${JSON.stringify([rule()])}`);
+    if (!current?.CORSRules?.some((r) => r.AllowedOrigins?.includes(process.env.APP_ORIGIN!) && r.AllowedMethods?.includes('GET')))
+      console.warn(`ATENÇÃO: não consegui configurar o CORS do bucket ${bucket} (${(e as Error).name}). Confira no painel do storage se esta regra existe, ou envios e visualização vão falhar:\n${JSON.stringify([rule()])}`);
   }
   console.log('Banco pronto.');
 }

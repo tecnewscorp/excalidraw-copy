@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { formatDay, formatPeriod } from '../../../../lib/dates.ts';
 import { api, formatDate } from '../../../client.ts';
 import { FileLink, type Scan } from '../../../FileLink.tsx';
+import { Viewer, canPreview, type Viewable } from '../../../Viewer.tsx';
 import { useLoad } from '../../../useLoad.ts';
 
-type Item = { id: string; label: string; status: 'pending' | 'sent' | 'none' | 'rejected' | 'accepted'; note: string | null; files: { id: string; name: string; scan: Scan }[] };
+type Item = { id: string; label: string; status: 'pending' | 'sent' | 'none' | 'rejected' | 'accepted'; note: string | null; files: { id: string; name: string; scan: Scan; size: number }[] };
 type Details = {
   title: string; period: string; due: string; status: 'open' | 'done' | 'cancelled'; folderId: string; level: number; link: string | null;
   client: { id: string; name: string; contactName: string; contactEmail: string }; items: Item[];
@@ -21,6 +22,7 @@ export default function Page() {
   const { id } = useParams<{ id: string }>();
   const { data: d, error, load, act } = useLoad<Details>(`/api/requests/${id}`);
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Viewable | null>(null);
   const [copied, setCopied] = useState(false);
   const scanning = d?.items.some((i) => i.files.some((f) => f.scan === 'pending'));
   useEffect(() => {
@@ -34,6 +36,7 @@ export default function Page() {
 
   return (
     <main className="page">
+      {viewing && <Viewer file={viewing} onClose={() => setViewing(null)} />}
       <h1>{d.title} de {formatPeriod(d.period)}</h1>
       <p className="lead"><Link href={`/contatos/${d.client.id}`}>{d.client.name}</Link>. Prazo {formatDay(d.due)}.{d.status === 'done' && ' Concluído.'}{d.status === 'cancelled' && ' Cancelado.'} <Link href={`/?pasta=${d.folderId}`}>Abrir pasta</Link></p>
       {error && <p role="alert" className="error">{error}</p>}
@@ -43,7 +46,7 @@ export default function Page() {
         <li key={i.id} className="review">
           <div>
             <strong>{i.label}</strong>
-            {i.files.map((f) => <div key={f.id} className="filelist"><FileLink id={f.id} scan={f.scan}>{f.name}</FileLink></div>)}
+            {i.files.map((f) => <div key={f.id} className="filelist">{canPreview(f) ? <button className="crumb" onClick={() => setViewing(f)}>{f.name}</button> : <FileLink id={f.id} scan={f.scan}>{f.name}</FileLink>}</div>)}
             {i.status !== 'accepted' && <p className={i.status === 'rejected' ? 'error' : undefined}>{STATUS[i.status]}{i.note && `: ${i.note}`}</p>}
           </div>
           <div className="actions">
