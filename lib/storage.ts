@@ -66,8 +66,8 @@ export async function objectSize(key: string): Promise<number | null> {
   }
 }
 
-export async function discard(key: string, uploadId: string) {
-  await s3.send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId })).catch((e) => { if (!isMissing(e)) throw e; });
+export async function discard(key: string, uploadId: string | null) {
+  if (uploadId) await s3.send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId })).catch((e) => { if (!isMissing(e)) throw e; });
   await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 

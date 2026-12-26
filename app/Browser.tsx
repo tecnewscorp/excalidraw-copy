@@ -1,12 +1,12 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, formatDate, formatSize, sendFile } from './client.ts';
+import { api, confirmPurge, formatDate, type PurgeSummary, formatSize, sendFile } from './client.ts';
 import { Card } from './Card.tsx';
 import { Viewer, canPreview } from './Viewer.tsx';
 import type { Scan } from './FileLink.tsx';
 
-type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; scan: Scan | null; version: number | null; folder?: string | null; path?: string[] };
-type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number; more?: boolean; space?: { used: number; limit: number } | null };
+type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; scan: Scan | null; version: number | null; level?: number; folder?: string | null; path?: string[] };
+type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number; more?: boolean; space?: { used: number; limit: number } | null; canEmpty?: boolean; purged?: { id: number; name: string; createdAt: string; actor: string }[] };
 type Sending = { key: number; name: string; ratio: number; error?: string };
 
 let nextKey = 0;
@@ -28,7 +28,7 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
     const id = ++request.current;
     try {
       const r = inTrash
-        ? { ...(await api<{ items: Item[] }>('/api/trash')), path: [], level: 0 }
+        ? { ...(await api<Omit<Folder, 'path' | 'level'>>('/api/trash')), path: [], level: 0 }
         : term ? { ...(await api<{ items: Item[]; more: boolean }>(`/api/search?q=${encodeURIComponent(term)}`)), path: [], level: 0 }
         : await api<Folder>(`/api/nodes${parent ? `?parent=${parent}` : ''}`);
       if (id === request.current) setData(r);
@@ -105,6 +105,12 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
             <button className="primary" onClick={() => picker.current?.click()}>Enviar arquivos</button>
             <input ref={picker} type="file" multiple hidden onChange={(e) => { void send([...e.target.files!]); e.target.value = ''; }} />
           </div>}
+          {inTrash && data?.canEmpty && data.items.length > 0 && <div className="actions">
+            <button onClick={() => act(async () => {
+              const s = await api<PurgeSummary & { before: string | null }>('/api/trash/purge');
+              if (s.before && confirmPurge('Esvaziar a lixeira para sempre?', s)) await api('/api/trash/purge', 'POST', { before: s.before });
+            })}>Esvaziar lixeira</button>
+          </div>}
         </div>
 
         {error && <p role="alert" className="error">{error}</p>}
@@ -134,11 +140,18 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
               <td className="wide">{formatDate(it.deletedAt ?? it.updatedAt)}</td>
               <td className="wide num">{it.size === null ? '' : formatSize(it.size)}</td>
               <td className="row-actions">{inTrash
-                ? <button onClick={() => act(() => api(`/api/nodes/${it.id}/restore`, 'POST'))}>Restaurar</button>
+                ? <><button onClick={() => act(() => api(`/api/nodes/${it.id}/restore`, 'POST'))}>Restaurar</button>
+                  {(it.level ?? 0) >= 3 && <button aria-label={`Excluir ${it.name}`} onClick={() => act(async () => {
+                    if (confirmPurge(`Excluir "${it.name}" para sempre?`, await api<PurgeSummary>(`/api/nodes/${it.id}/purge`))) await api(`/api/nodes/${it.id}/purge`, 'POST');
+                  })}>Excluir</button>}</>
                 : <button aria-label={`Abrir ficha de ${it.name}`} onClick={() => setSelected(it.id)}>Ficha</button>}</td>
             </tr>))}</tbody>
         </table>}
         {data?.more && <p className="hint">Mostrando os 100 primeiros. Digite mais uma palavra para refinar.</p>}
+        {data?.purged && data.purged.length > 0 && <section className="purged">
+          <h2>Excluídos para sempre</h2>
+          <ul className="events">{data.purged.map((e) => <li key={e.id}><time>{formatDate(e.createdAt)}</time> <span>{e.actor} excluiu "{e.name}"</span></li>)}</ul>
+        </section>}
         {data?.space && <p className="hint space">
           <progress value={data.space.used} max={data.space.limit} aria-label="Espaço usado" /> {formatSize(data.space.used)} de {formatSize(data.space.limit)} usados no plano grátis
         </p>}

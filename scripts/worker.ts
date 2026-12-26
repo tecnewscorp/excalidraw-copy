@@ -1,10 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
-import { expireNextUpload, inspectNextVersion, openNextRoutine, purgeExpired, queueReminders, sendNextEmail } from '../lib/jobs.ts';
+import { deleteNextObject, expireNextUpload, inspectNextVersion, openNextRoutine, purgeExpired, queueReminders, sendNextEmail } from '../lib/jobs.ts';
 
 // Um laço por tarefa: verificar um arquivo grande não atrasa um email de acesso.
 const JOBS: [(pool: pg.Pool) => Promise<boolean>, idleSeconds: number][] = [
-  [(p) => sendNextEmail(p), 2], [(p) => inspectNextVersion(p), 2], [expireNextUpload, 60],
+  [(p) => sendNextEmail(p), 2], [(p) => inspectNextVersion(p), 2], [expireNextUpload, 60], [(p) => deleteNextObject(p), 5],
   [(p) => openNextRoutine(p), 60], [(p) => queueReminders(p), 60], [purgeExpired, 3600],
 ];
 const pool = new pg.Pool({ connectionString: process.env.WORKER_DATABASE_URL, max: JOBS.length });

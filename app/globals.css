@@ -52,7 +52,7 @@ th { text-align: left; font-weight: 500; color: var(--muted); font-size: .875rem
 th, td { padding: .35rem .9rem; border-bottom: 1px solid var(--steel-light); }
 td.wide { color: var(--muted); white-space: nowrap; } .num { text-align: right; font-variant-numeric: tabular-nums; }
 tr[aria-selected=true] td { background: #dfeae9; }
-.row-actions { text-align: right; width: 1%; }
+.row-actions { text-align: right; width: 1%; white-space: nowrap; } .row-actions button + button { margin-left: .5rem; }
 .item { padding-inline: 0; text-align: left; gap: .7rem; width: 100%; }
 .item span { overflow-wrap: anywhere; } .item:hover:enabled span { text-decoration: underline; text-underline-offset: .2em; }
 .item:disabled { cursor: default; color: inherit; }
@@ -147,3 +147,5 @@ td .sub { display: block; color: var(--muted); font-size: .875rem; }
   .form .pair { grid-template-columns: 1fr; }
   .review { grid-template-columns: 1fr; }
 }
+.purged { margin-top: 2.5rem; } .purged h2 { font-size: 1rem; margin-bottom: .75rem; }
+.versions .link + .link { margin-left: 1.5rem; } .card .bulk { margin-top: 1rem; }

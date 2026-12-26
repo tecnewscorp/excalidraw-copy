@@ -82,6 +82,22 @@ export function expireNextUpload(pool: pg.Pool) {
   });
 }
 
+/** Remove do storage o que foi excluído definitivamente. Repete até conseguir. */
+export function deleteNextObject(pool: pg.Pool, remove = discard) {
+  return inTx(pool, async (c) => {
+    const { rows: [d] } = await c.query('select storage_key, multipart_id from deletions where next_attempt_at <= now() order by next_attempt_at limit 1 for update skip locked');
+    if (!d) return false;
+    try {
+      await remove(d.storage_key, d.multipart_id);
+      await c.query('delete from deletions where storage_key = $1', [d.storage_key]);
+    } catch (e) {
+      console.error(`exclusão no storage falhou para ${d.storage_key}`, e instanceof Error ? e.message : e);
+      await c.query("update deletions set attempts = attempts + 1, next_attempt_at = now() + least(power(2, least(attempts, 10)), 60) * interval '1 minute' where storage_key = $1", [d.storage_key]);
+    }
+    return true;
+  });
+}
+
 /** Abre a competência do mês anterior para a próxima rotina pendente. */
 export function openNextRoutine(pool: pg.Pool, now = new Date()) {
   return inTx(pool, async (c) => {

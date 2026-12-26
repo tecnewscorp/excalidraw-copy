@@ -65,11 +65,18 @@ O antivírus começa desligado, e os downloads pedem confirmação. Para ligar, 
 npm run org:create -- "Empresa Modelo" pessoa@email.com "Nome da pessoa"
 ```
 
+## Excluir de vez
+
+Mover para a lixeira não libera espaço. Quem gerencia o item pode excluí-lo de vez na lixeira; esvaziar tudo é só para quem administra. A ficha do arquivo também permite excluir versões antigas, menos a atual. Excluir a pasta de um contato apaga o contato e os pedidos dele, e a confirmação avisa. Nada é apagado sozinho por prazo.
+
+As cópias de segurança guardam o conteúdo por mais 30 dias (`deploy/README.md`).
+
 ## Decisões
 
 1. **Isolamento no banco.** Todo acesso passa por `withTenant` (`lib/db.ts`), que define a organização da transação. A RLS filtra mesmo consultas sem `where`, e chaves estrangeiras compostas impedem referências entre organizações.
 2. **Arquivo não passa pela API.** O navegador envia partes de 8 MB direto ao storage. Reenviar o mesmo arquivo retoma as partes que faltam.
-3. **Versões e eventos só crescem.** O papel da aplicação não tem permissão de alterar nem apagar.
+3. **A aplicação não apaga direto.** O papel dela não tem permissão de alterar nem apagar versões e eventos. A exclusão definitiva passa por `purge_nodes` e `purge_versions`, que conferem o acesso de novo no banco. O histórico nunca é apagado e guarda o nome do que saiu.
+   O storage é limpo depois pela fila `deletions`, então uma falha nele não deixa registro apontando para arquivo inexistente.
 4. **SHA 256 calculado no servidor**, pelo worker, e imutável depois de gravado. Prova integridade do arquivo recebido; não substitui assinatura digital nem carimbo do tempo.
 5. **Permissão por herança.** Vale a maior concessão entre o item e seus ancestrais. Não há negação explícita.
 6. **Mover exige gestor**, porque muda quem herda acesso.

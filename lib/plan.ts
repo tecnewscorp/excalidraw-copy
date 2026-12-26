@@ -20,7 +20,7 @@ export async function requireSpace(q: Query, orgId: string, size: number, extern
   if (await used(q) + size <= FREE.space) return;
   throw new AppError(413, external
     ? 'Quem pediu está sem espaço para receber este arquivo. Avise a pessoa.'
-    : 'Não há espaço para este arquivo no plano grátis, que tem 2 GB. Versões antigas e a lixeira também contam.');
+    : 'Não há espaço para este arquivo no plano grátis, que tem 2 GB. Para liberar espaço, exclua versões antigas ou esvazie a lixeira.');
 }
 
 /** Evita que contas grátis usem convites e pedidos para disparar emails em massa. */

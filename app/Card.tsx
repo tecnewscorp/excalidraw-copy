@@ -23,6 +23,8 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   'node.renamed': (d) => `renomeou de "${d.from}" para "${d.to}"`,
   'node.moved': () => 'moveu de lugar',
   'node.trashed': () => 'enviou para a lixeira',
+  'node.purged': (d) => `excluiu "${d.name}" para sempre`,
+  'version.purged': (d) => `excluiu a versão ${d.version}`,
   'node.restored': () => 'restaurou da lixeira',
   'share.created': (d) => `criou um link ${d.password ? 'com senha' : 'sem senha'}${d.days ? `, válido por ${d.days === 1 ? '1 dia' : `${d.days} dias`}` : ', sem validade'}`,
   'share.revoked': () => 'desativou um link',
@@ -58,6 +60,13 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
     await onChange();
   };
 
+  const purge = (from: number, to: number) => {
+    const old = d!.versions.filter((v) => v.number >= from && v.number <= to);
+    const size = formatSize(old.reduce((sum, v) => sum + v.size, 0));
+    const what = from === to ? `Excluir a versão ${from} (${size}) para sempre?` : `Excluir as ${old.length} versões antigas (${size}) para sempre? A atual continua.`;
+    if (confirm(`${what}\n\nNão dá para desfazer.`)) void act(() => api(`/api/nodes/${id}/versions`, 'DELETE', { from, to }));
+  };
+
   const asViewable = (v: Details['versions'][number]): Viewable => ({ id, name: d!.name, size: v.size, scan: v.scan, version: v.number });
   const current = d?.versions[0] && asViewable(d.versions[0]);
 
@@ -86,11 +95,13 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
           <ol className="versions">{d.versions.map((v, i) => <li key={v.id}>
             <div><FileLink id={id} version={v.number} scan={v.scan}>Versão {v.number}</FileLink> <span>{formatSize(v.size)}</span></div>
             {i > 0 && canPreview(asViewable(v)) && <button className="link" onClick={() => setViewing(asViewable(v))}>Visualizar versão {v.number}</button>}
+            {i > 0 && d.level >= 3 && <button className="link" onClick={() => purge(v.number, v.number)}>Excluir versão {v.number}</button>}
             <p>{v.author ?? 'Pessoa removida'}, {formatDate(v.createdAt)}</p>
             {v.sha256
               ? <p className="stamp"><b>Registrado</b><code title="SHA 256 calculado no servidor">{v.sha256.match(/.{1,8}/g)!.join(' ')}</code></p>
               : null}
           </li>)}</ol>
+          {d.level >= 3 && d.versions.length > 2 && <div className="actions bulk"><button onClick={() => purge(1, d.versions[0]!.number - 1)}>Excluir versões antigas</button></div>}
         </section>}
 
         {d.people && <section>

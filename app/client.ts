@@ -58,4 +58,13 @@ export const formatSize = (n: number) => {
   while (n >= 1024 && i < 3) { n /= 1024; i++; }
   return `${n.toLocaleString('pt-BR', { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
 };
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
+export type PurgeSummary = { files: number; folders: number; size: number; contacts: number; requests: number };
+/** Pergunta antes de apagar, dizendo tudo que vai junto. */
+export function confirmPurge(what: string, s: PurgeSummary) {
+  const parts = [s.files && plural(s.files, 'arquivo', 'arquivos'), s.folders && plural(s.folders, 'pasta', 'pastas'),
+    s.contacts && plural(s.contacts, 'contato', 'contatos'), s.requests && plural(s.requests, 'pedido', 'pedidos')].filter(Boolean) as string[];
+  const list = new Intl.ListFormat('pt-BR').format(parts);
+  return confirm(`${what}\n\nIsto apaga ${list}: ${formatSize(s.size)}, contando versões antigas.\n\nNão dá para desfazer.`);
+}
 export const formatDate = (s: string) => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });

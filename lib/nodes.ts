@@ -119,7 +119,8 @@ export async function restore(tx: Tx, id: string) {
     const { rows } = await tx.q('select trashed from node_access($1)', [node.parent_id]);
     if (rows[0].trashed) throw conflict('A pasta deste item também está na lixeira. Restaure a pasta primeiro.');
   }
-  await tx.q('update nodes set deleted_at = null, updated_at = now() where id = $1', [id]).catch(nameTaken);
+  const done = await tx.q('update nodes set deleted_at = null, updated_at = now() where id = $1', [id]).catch(nameTaken);
+  if (!done.rowCount) throw notFound(); // excluído de vez neste meio tempo
   await record(tx, 'node.restored', id);
 }
 
