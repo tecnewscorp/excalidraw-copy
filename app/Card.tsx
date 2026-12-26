@@ -19,6 +19,7 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   'version.infected': (d) => `versão ${d.version} bloqueada pelo antivírus (${d.signature})`,
   'file.downloaded': (d) => `baixou a versão ${d.version}`,
   'file.viewed': (d) => `visualizou a versão ${d.version}`,
+  'file.asked': (d) => `perguntou à IA sobre a versão ${d.version}`,
   'share.viewed': (d) => `visualizou a versão ${d.version} por um link`,
   'node.renamed': (d) => `renomeou de "${d.from}" para "${d.to}"`,
   'node.moved': () => 'moveu de lugar',

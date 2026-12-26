@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { monthly, PACK, partial, PLANS, type PlanId } from '../../../lib/plan.ts';
 import { api, formatDate, formatSize } from '../../client.ts';
+import type { Ai } from '../../Ask.tsx';
 import { useLoad } from '../../useLoad.ts';
 
 type Billing = {
@@ -18,6 +19,19 @@ function Packs({ value, onChange }: { value: number; onChange: (n: number) => vo
   return <label className="packs">Espaço extra<select value={value} onChange={(e) => onChange(Number(e.target.value))}>
     {Array.from({ length: PACK.max + 1 }, (_, i) => <option key={i} value={i}>{i ? `${formatSize(i * PACK.space)}, ${money(i * PACK.price)} por mês` : 'Nenhum'}</option>)}
   </select></label>;
+}
+
+function AiSettings() {
+  const { data: ai, error, act } = useLoad<Ai & { canChange: boolean }>('/api/ai');
+  if (!ai || ai.mode === 'off') return null;
+  return <>
+    <h2>Perguntas à IA</h2>
+    {error && <p role="alert" className="error">{error}</p>}
+    <p className="lead">{ai.used.toLocaleString('pt-BR')} de {ai.limit.toLocaleString('pt-BR')} perguntas usadas neste mês. {ai.enabled
+      ? 'Um arquivo só é enviado à IA quando alguém pergunta sobre ele. O texto das perguntas e das respostas não fica guardado aqui.'
+      : 'A IA está desligada para toda a equipe.'}</p>
+    <div className="order"><button onClick={() => act(() => api('/api/ai', 'PATCH', { enabled: !ai.enabled }))}>{ai.enabled ? 'Desligar a IA' : 'Ligar a IA'}</button></div>
+  </>;
 }
 
 export default function Page() {
@@ -40,7 +54,7 @@ export default function Page() {
       <h1>Plano</h1>
       {error && <p role="alert" className="error">{error}</p>}
       {d.open && d.plan !== 'pilot' && <p className="note">Pagamento simulado nesta versão: dá para testar tudo, e nada é cobrado.</p>}
-      {d.plan === 'pilot' ? <p className="lead">Esta conta usa tudo sem limites e sem cobrança.</p> : <>
+      {d.plan === 'pilot' ? <p className="lead">Esta conta usa tudo sem cobrança, e só as perguntas à IA têm limite.</p> : <>
         <p className="lead">{s
           ? s.canceling
             ? `Assinatura cancelada. O plano ${PLANS.pro.name} continua até ${day(s.periodEnd)}.`
@@ -58,6 +72,7 @@ export default function Page() {
               ['Pessoas na equipe', 'Sem limite', 'Sem limite'],
               ['Senha nos links', 'Não', 'Sim'],
               ['Pedidos automáticos todo mês', 'Não', 'Sim'],
+              ['Perguntas à IA por mês', String(PLANS.free.questions), String(PLANS.pro.questions)],
               ['Emails por dia', String(PLANS.free.emailsPerDay), String(PLANS.pro.emailsPerDay)],
             ] as const).map(([label, free, pro]) => <tr key={label}><th scope="row">{label}</th><td>{free}</td><td><b>{pro}</b></td></tr>)}
           </tbody>
@@ -87,6 +102,7 @@ export default function Page() {
                 `Cancelar a assinatura? Tudo continua até ${day(s.periodEnd)}. Depois, os pedidos automáticos param${after ? ' e não será possível enviar arquivos novos, porque a conta usa mais que o plano grátis permite' : ''}. Nenhum arquivo é apagado, e links com senha continuam protegidos.`)}>Cancelar assinatura</button></div>
             </>}
       </>}
+      <AiSettings />
       {d.charges.length > 0 && <><h2>Cobranças</h2><table className="charges">
         <thead><tr><th>Data</th><th>Descrição</th><th className="num">Valor</th></tr></thead>
         <tbody>{d.charges.map((c) => <tr key={c.id}><td>{formatDate(c.createdAt)}</td><td>{REASON[c.reason]}{c.packs > 0 && `, ${c.reason === 'space' ? 'total de' : 'com'} ${formatSize(c.packs * PACK.space)} extras`}</td><td className="num">{money(c.amount)}</td></tr>)}</tbody>

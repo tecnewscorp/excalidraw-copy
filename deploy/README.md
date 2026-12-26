@@ -45,6 +45,8 @@ Guarde uma cópia de `deploy/.env.production` no seu gerenciador de senhas. Sem 
 
 O cadastro pela tela nasce fechado. Para abrir, publique antes os termos de uso e a política de privacidade, acrescente `SIGNUP=open` ao `.env.production` e rode `./acervo publicar`.
 
+As perguntas à IA nascem desligadas. Para ligar, inclua a Anthropic na política de privacidade, defina um limite de gasto mensal no Console dela, acrescente `AI=on`, `AI_MODEL` e `ANTHROPIC_API_KEY` ao `.env.production` e rode `./acervo publicar`.
+
 ## 3. Conferir antes de convidar clientes
 
 1. O endereço abre com cadeado.

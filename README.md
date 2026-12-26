@@ -31,6 +31,19 @@ Clique no nome de um PDF (até 50 MB), imagem (até 30 MB) ou texto (até 1 MB) 
 
 Na ficha de um arquivo ou pasta, quem gerencia o item cria um link com validade e senha opcionais. Quem recebe vê e baixa, sem conta e sem poder alterar. Desativar, vencer ou mover o item para a lixeira corta o acesso na hora. Os downloads aparecem no histórico do arquivo.
 
+## Perguntar ao documento
+
+Ao visualizar um PDF ou arquivo de texto, a equipe clica em **Perguntar** e recebe a resposta com os trechos de origem. No PDF, a página citada é clicável. Resposta sem trecho aparece com aviso, o que é esperado em PDF escaneado, porque a IA não consegue citar imagem.
+
+1. **Quem pode:** quem já pode ver o arquivo. Links compartilhados e portal não têm perguntas.
+2. **Limite mensal por conta** em `lib/plan.ts`, no horário de Brasília. Falha da IA não conta.
+3. **Tamanho:** PDF de até 20 MB ou texto de até 1 MB, com teto de 100 mil tokens (`MAX_TOKENS` em `lib/ai.ts`), perto de 20 a 30 páginas de PDF. Acima disso a pergunta é recusada antes de gerar custo.
+4. **Privacidade:** o arquivo sai para a Anthropic só quando alguém pergunta. Quem administra desliga em Plano. O sistema não guarda perguntas nem respostas, só data, pessoa, arquivo e consumo, na tabela `questions`.
+
+`AI=simulated` mostra a tela com respostas de mentira, sem rede. Para respostas reais: `AI=on`, `AI_MODEL` com o identificador do modelo e `ANTHROPIC_API_KEY`. Sem os três, o botão não aparece.
+
+Custo por conta: some os quatro campos de tokens de `questions`, cada um com o preço do modelo usado.
+
 ## Pedidos de arquivos
 
 1. Você adiciona um contato e pede arquivos uma vez ou todo mês, a partir de uma lista editável.
@@ -80,12 +93,13 @@ Preços, limites e o que cada plano libera ficam em `lib/plan.ts`. O espaço con
 | Pessoas na equipe | Sem limite | Sem limite |
 | Senha nos links | Não | Sim |
 | Pedidos automáticos todo mês | Não | Sim |
+| Perguntas à IA por mês | 5 | 200 |
 | Emails por dia | 50 | 500 |
 
 1. Só a pessoa titular assina, muda o espaço ou cancela, em Plano. Quem administra vê.
 2. Aumentar o espaço vale na hora e cobra os dias que faltam. Diminuir vale na renovação.
 3. Cancelar mantém tudo até o fim do período pago. Depois a conta volta ao grátis: nenhum arquivo é apagado, links com senha continuam protegidos, os pedidos automáticos param e, acima do limite, só não entram arquivos novos.
-4. Contas criadas pelo terminal usam o plano `pilot`, sem limites e sem cobrança.
+4. Contas criadas pelo terminal usam o plano `pilot`, sem cobrança. O único limite é o de perguntas à IA, igual ao do Completo.
 
 **Ainda não há provedor de pagamento.** `BILLING=simulated` permite assinar sem cobrar e só serve para uso local. `deploy/compose.yml` não repassa essa variável, então no servidor ninguém consegue assinar. Ligar um provedor exige cobrar em `subscribe` e `setPacks`, trocar `renewNext` pelos avisos de pagamento dele e tratar pagamento recusado (`lib/billing.ts`).
 

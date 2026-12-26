@@ -13,6 +13,7 @@ Object.assign(process.env, {
   DEMO_ORIGIN: 'http://localhost:3000', STORAGE_VIA_APP: '1', MAIL_MODE: 'log', ANTIVIRUS: 'off', BILLING: 'simulated',
 });
 process.loadEnvFile('.env'); // não substitui o que já foi definido
+process.env.AI ||= 'simulated';
 if (!/^(localhost|127\.0\.0\.1|db)$/.test(new URL(process.env.DATABASE_ADMIN_URL!).hostname)) throw new Error('A demonstração só usa banco local.');
 
 const healthy = () => fetch('http://localhost:3000/api/health').then((r) => r.ok, () => false);

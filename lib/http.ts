@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { withPortal, withTenant, type PortalTx, type Tx } from './db.ts';
+import { withPortal, withTenant, type PortalTx, type Session, type Tx } from './db.ts';
 import { AppError, notFound } from './errors.ts';
 import { overLimit } from './rate-limit.ts';
 import { COOKIE, readSession } from './session.ts';
@@ -47,12 +47,16 @@ export const publicRoute = (fn: (req: NextRequest, params: Record<string, string
     return r;
   });
 
-/** Rota autenticada: roda inteira dentro do contexto do cliente. */
-export const route = (fn: (tx: Tx, req: NextRequest, params: Record<string, string>) => Promise<unknown>) =>
+/** Rota autenticada que abre as próprias transações. */
+export const sessionRoute = (fn: (session: Session, req: NextRequest, params: Record<string, string>) => Promise<unknown>) =>
   handler(async (req, ctx) => {
     const session = await readSession(req.cookies.get(COOKIE)?.value);
     if (!session) throw new AppError(401, 'Entre para continuar.');
     const params = await readParams(ctx);
-    const result = await withTenant(session, (tx) => fn(tx, req, params));
+    const result = await fn(session, req, params);
     return result instanceof Response ? result : Response.json(result ?? { ok: true });
   });
+
+/** Rota autenticada: roda inteira dentro do contexto do cliente. */
+export const route = (fn: (tx: Tx, req: NextRequest, params: Record<string, string>) => Promise<unknown>) =>
+  sessionRoute((session, req, params) => withTenant(session, (tx) => fn(tx, req, params)));

@@ -13,3 +13,9 @@ export function previewOf(name: string, size: number | null): Preview | null {
   if (TEXT.includes(ext)) return size <= MB ? { kind: 'text', type: 'text/plain' } : null;
   return null;
 }
+
+/** O que a IA consegue ler. */
+export function canAsk(name: string, size: number | null) {
+  const kind = previewOf(name, size)?.kind;
+  return kind === 'text' || (kind === 'pdf' && size! <= 20 * MB);
+}

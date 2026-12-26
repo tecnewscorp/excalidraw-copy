@@ -132,7 +132,7 @@ export function requireSafe(scan: string, confirmed: boolean) {
   if (scan === 'unscanned' && !confirmed) throw conflict('Este arquivo não pôde ser verificado. Volte e confirme o download.');
 }
 
-async function openVersion(tx: Tx, nodeId: string, number: number | undefined, confirmed: boolean) {
+export async function openVersion(tx: Tx, nodeId: string, number: number | undefined, confirmed: boolean) {
   const node = await requireNode(tx, nodeId, VIEWER);
   const { rows: [v] } = await tx.q(number
     ? 'select storage_key, number, scan, size from versions where node_id = $1 and number = $2'

@@ -5,8 +5,8 @@ const GB = 1024 ** 3;
 
 /** Preços e limites, todos aqui. São hipóteses para testar no piloto. Valores em centavos por mês. */
 export const PLANS = {
-  free: { name: 'Grátis', price: 0, space: 2 * GB, emailsPerDay: 50, sharePassword: false, monthlyRequests: false },
-  pro: { name: 'Completo', price: 5900, space: 100 * GB, emailsPerDay: 500, sharePassword: true, monthlyRequests: true },
+  free: { name: 'Grátis', price: 0, space: 2 * GB, emailsPerDay: 50, questions: 5, sharePassword: false, monthlyRequests: false },
+  pro: { name: 'Completo', price: 5900, space: 100 * GB, emailsPerDay: 500, questions: 200, sharePassword: true, monthlyRequests: true },
 };
 /** Espaço extra, só no plano pago. */
 export const PACK = { space: 100 * GB, price: 2900, max: 20 };
@@ -24,7 +24,7 @@ export const monthly = (packs: number) => PLANS.pro.price + packs * PACK.price;
 /** Pacote contratado no meio do mês paga só os dias que faltam. */
 export const partial = (packs: number, daysLeft: number, days: number) => Math.round((packs * PACK.price * daysLeft) / days);
 
-/** Contas pilot, criadas à mão, não têm limites: devolve null. */
+/** Contas pilot, criadas à mão, só têm limite de perguntas à IA: para o resto devolve null. */
 const rulesOf = async (q: Query, orgId: string) => {
   const { rows: [o] } = await q<{ plan: PlanId; packs: number }>('select plan, packs from organizations where id = $1', [orgId]);
   if (!o || o.plan === 'pilot') return null;
@@ -44,6 +44,13 @@ export async function hasFeature(q: Query, orgId: string, feature: Feature) {
 
 export async function requireFeature(q: Query, orgId: string, feature: Feature) {
   if (!(await hasFeature(q, orgId, feature))) throw new AppError(402, `${FEATURE[feature]} fazem parte do plano ${PLANS.pro.name}.`);
+}
+
+/** Perguntas à IA no mês, contado no horário de Brasília. Cada uma tem custo, então nem a conta pilot fica sem limite. */
+export async function questionsOf(q: Query, orgId: string) {
+  const { rows: [r] } = await q<{ used: number }>(`select count(*) as used from questions where org_id = $1 and status <> 'failed'
+    and created_at >= date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'`, [orgId]);
+  return { used: Number(r!.used), limit: (await rulesOf(q, orgId) ?? PLANS.pro).questions };
 }
 
 /** Chamado antes de abrir um envio novo. A trava impede que dois envios simultâneos usem o mesmo espaço. */

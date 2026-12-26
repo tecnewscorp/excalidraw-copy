@@ -18,6 +18,7 @@
     "worker": "node --env-file=.env scripts/worker.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-s3": "^3.1197.0",
     "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@fontsource-variable/schibsted-grotesk": "^6.0.0",
