@@ -2,12 +2,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, confirmPurge, formatDate, type PurgeSummary, formatSize, sendFile } from './client.ts';
 import { Card } from './Card.tsx';
+import { MoveDialog, type Moving } from './MoveDialog.tsx';
 import { Viewer, canPreview } from './Viewer.tsx';
 import type { Scan } from './FileLink.tsx';
 
 type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; scan: Scan | null; version: number | null; level?: number; folder?: string | null; path?: string[] };
 type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number; more?: boolean; space?: { used: number; limit: number } | null; canEmpty?: boolean; purged?: { id: number; name: string; createdAt: string; actor: string }[] };
 type Sending = { key: number; name: string; ratio: number; error?: string };
+
+type Moved = { ids: string[]; what: string; to: string; from: string | null; exposed: boolean };
+
+/** Distingue itens da própria lista de arquivos vindos do computador. */
+const DRAG = 'application/x-acervo-itens';
 
 let nextKey = 0;
 
@@ -21,6 +27,11 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
   const [error, setError] = useState('');
   const [sending, setSending] = useState<Sending[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [moving, setMoving] = useState<Moving | null>(null);
+  const [moved, setMoved] = useState<Moved | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const dragged = useRef<Item[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const request = useRef(0);
 
@@ -46,12 +57,37 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
   const go = (id: string | null) => {
     setTyped(''); setTerm('');
     if (id === parent && !term) return void load();
-    setData(null); setSelected(null); setError(''); setParent(id);
+    setData(null); setSelected(null); setError(''); setPicked(new Set()); setParent(id);
   };
   const act = async (fn: () => Promise<unknown>) => {
     setError('');
     try { await fn(); } catch (e) { setError((e as Error).message); }
     await load();
+  };
+
+  const movable = (it: Item) => !inTrash && !term && (it.level ?? 0) >= 3;
+  const chosen = data?.items.filter((it) => movable(it) && picked.has(it.id)) ?? [];
+  const moveTo = async (items: { id: string; name: string }[], to: string | null, name: string) => {
+    const ids = items.map((i) => i.id);
+    const r = await api<{ from: string | null; exposed: boolean }>('/api/nodes/move', 'POST', { ids, parentId: to });
+    setMoved({ ids, what: items.length === 1 ? `"${items[0]!.name}" foi movido` : `${items.length} itens foram movidos`, to: name, ...r });
+    setPicked(new Set()); setSelected(null); setError('');
+    await load();
+  };
+  /** Pastas e caminho aceitam itens arrastados da lista. */
+  const dropOn = (id: string | null, name: string) => inTrash ? {} : {
+    'data-over': over === (id ?? 'raiz') || undefined,
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(DRAG) || dragged.current.some((d) => d.id === id)) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(id ?? 'raiz');
+    },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); },
+    onDrop: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(DRAG)) return;
+      e.preventDefault(); setOver(null);
+      const items = dragged.current;
+      if (items.length && !items.some((d) => d.id === id)) moveTo(items, id, name).catch((err: Error) => setError(err.message));
+    },
   };
 
   const canWrite = !inTrash && (data?.level ?? 0) >= 2;
@@ -76,10 +112,10 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
     <div className={selected ? 'shell with-card' : 'shell'}>
       <main
         className={dragging ? 'files dragging' : 'files'}
-        onDragOver={(e) => { if (canWrite) { e.preventDefault(); setDragging(true); } }}
+        onDragOver={(e) => { if (canWrite && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
         onDrop={(e) => {
-          if (!canWrite) return;
+          if (!canWrite || !e.dataTransfer.types.includes('Files')) return;
           e.preventDefault(); setDragging(false);
           // Pastas arrastadas não têm conteúdo legível aqui.
           const files = [...e.dataTransfer.items].filter((i) => i.kind === 'file' && !i.webkitGetAsEntry()?.isDirectory).map((i) => i.getAsFile()).filter((f) => f !== null);
@@ -91,13 +127,17 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
         <div className="bar">
           <h1>
             {inTrash ? 'Lixeira' : term ? `Resultados para "${term}"` : <>
-              {data?.path.length ? <button className="crumb" onClick={() => go(null)}>Arquivos</button> : 'Arquivos'}
+              {data?.path.length ? <button className="crumb" onClick={() => go(null)} {...dropOn(null, 'Arquivos')}>Arquivos</button> : 'Arquivos'}
               {data?.path.map((p, i, all) => (
-                <span key={p.id}><span className="sep" aria-hidden>/</span>{i === all.length - 1 ? p.name : <button className="crumb" onClick={() => go(p.id)}>{p.name}</button>}</span>
+                <span key={p.id}><span className="sep" aria-hidden>/</span>{i === all.length - 1 ? p.name : <button className="crumb" onClick={() => go(p.id)} {...dropOn(p.id, p.name)}>{p.name}</button>}</span>
               ))}
             </>}
           </h1>
-          {canWrite && <div className="actions">
+          {chosen.length > 0 && <div className="actions">
+            <button className="primary" onClick={() => setMoving({ items: chosen, from: parent })}>Mover {chosen.length === 1 ? '1 item' : `${chosen.length} itens`}</button>
+            <button onClick={() => setPicked(new Set())}>Limpar seleção</button>
+          </div>}
+          {canWrite && chosen.length === 0 && <div className="actions">
             <button onClick={() => {
               const name = prompt('Nome da pasta');
               if (name) void act(() => api('/api/nodes', 'POST', { parentId: parent, name }));
@@ -114,6 +154,13 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
         </div>
 
         {error && <p role="alert" className="error">{error}</p>}
+        {moved && <div className="moved" role="status">
+          <span>{moved.what} para {moved.to}.{moved.exposed && <b> Essa pasta tem link público: quem tem o link também passa a ver.</b>}</span>
+          <button onClick={() => act(async () => {
+            await api('/api/nodes/move', 'POST', { ids: moved.ids, parentId: moved.from }); setMoved(null);
+          })}>Desfazer</button>
+          <button onClick={() => setMoved(null)}>Dispensar</button>
+        </div>}
         {sending.length > 0 && <ul className="sending" aria-label="Envios">
           {sending.map((s) => <li key={s.key}>
             <span className="name">{s.name}</span>
@@ -132,8 +179,15 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
         {data && data.items.length > 0 && <table>
           <thead><tr><th>Nome</th><th className="wide">Alterado</th><th className="wide num">Tamanho</th><th><span className="sr">Ações</span></th></tr></thead>
           <tbody>{data.items.map((it) => (
-            <tr key={it.id} aria-selected={selected === it.id}>
-              <td><button className={`item ${it.kind}`} disabled={inTrash} onClick={() => (it.kind === 'folder' ? go(it.id) : canPreview(it) ? setViewing(it) : setSelected(it.id))}>
+            <tr key={it.id} aria-selected={selected === it.id || picked.has(it.id)} draggable={movable(it)}
+              onDragStart={(e) => {
+                dragged.current = picked.has(it.id) ? chosen : [it];
+                e.dataTransfer.setData(DRAG, ''); e.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragEnd={() => { dragged.current = []; setOver(null); }}
+              {...(it.kind === 'folder' ? dropOn(it.id, it.name) : {})}>
+              <td className={data.items.some(movable) ? 'pick' : undefined}>{movable(it) && <label className="check"><input type="checkbox" aria-label={`Selecionar ${it.name}`} checked={picked.has(it.id)}
+                onChange={() => setPicked((s) => { const n = new Set(s); if (!n.delete(it.id)) n.add(it.id); return n; })} /></label>}<button className={`item ${it.kind}`} disabled={inTrash} onClick={() => (it.kind === 'folder' ? go(it.id) : canPreview(it) ? setViewing(it) : setSelected(it.id))}>
                 <span>{it.name}</span>{(it.version ?? 0) > 1 && <small>versão {it.version}</small>}
               </button>
                 {it.path && <button className="crumb where" onClick={() => go(it.folder ?? null)}><span className="sr">Abrir a pasta </span>{['Arquivos', ...it.path].join(' / ')}</button>}</td>
@@ -158,7 +212,9 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
       </main>
 
       {viewing && <Viewer file={{ id: viewing.id, name: viewing.name, size: viewing.size, scan: viewing.scan }} onClose={() => setViewing(null)} />}
-      {selected && <Card key={selected} id={selected} onClose={() => setSelected(null)} onChange={load} />}
+      {moving && <MoveDialog moving={moving} onMove={(to, name) => moveTo(moving.items, to, name)} onClose={() => setMoving(null)} />}
+      {selected && <Card key={selected} id={selected} onClose={() => setSelected(null)} onChange={load}
+        onMove={(item) => setMoving({ items: [item], from: term ? data?.items.find((i) => i.id === item.id)?.folder ?? null : parent })} />}
     </div>
   );
 }

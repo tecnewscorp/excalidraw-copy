@@ -89,12 +89,13 @@ export async function rename(tx: Tx, id: string, rawName: string) {
   await record(tx, 'node.renamed', id, { from: node.name, to: name });
 }
 
-/** Mover muda quem herda acesso, por isso exige gestor na origem. */
+/** Mover muda quem herda acesso, por isso exige gestor na origem. Devolve a pasta de onde o item saiu. */
 export async function move(tx: Tx, id: string, parentId: string | null) {
   // Serializa movimentos da organização: dois simultâneos poderiam formar um ciclo.
   await tx.q("select pg_advisory_xact_lock(hashtextextended('move:' || $1, 0))", [tx.session.orgId]);
   const node = await requireNode(tx, id, MANAGER);
   await requireDestination(tx, parentId);
+  if (node.parent_id === parentId) return node.parent_id;
   if (parentId) {
     const cycle = await tx.q(`with recursive up as (
         select id, parent_id from nodes where id = $1
@@ -102,8 +103,13 @@ export async function move(tx: Tx, id: string, parentId: string | null) {
       select 1 from up where id = $2`, [parentId, id]);
     if (cycle.rowCount) throw invalid('Uma pasta não pode ser movida para dentro dela mesma.');
   }
-  await tx.q('update nodes set parent_id = $2, updated_at = now() where id = $1', [id, parentId]).catch(nameTaken);
+  // Não mexe em updated_at: organizar pastas não altera o arquivo.
+  await tx.q('update nodes set parent_id = $2 where id = $1', [id, parentId]).catch((e) => {
+    if (isUniqueViolation(e)) throw conflict(`Já existe "${node.name}" na pasta de destino. Renomeie um dos dois antes de mover.`);
+    throw e;
+  });
   await record(tx, 'node.moved', id, { from: node.parent_id, to: parentId });
+  return node.parent_id;
 }
 
 export async function trash(tx: Tx, id: string) {

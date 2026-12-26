@@ -19,6 +19,10 @@ A demonstração usa dados de exemplo, não envia emails e deixa o antivírus de
 
 O campo no alto dos arquivos procura pelo nome em todas as pastas que a pessoa acessa, sem diferenciar acento nem maiúscula e com as palavras em qualquer ordem. Não olha o conteúdo dos arquivos nem a lixeira.
 
+## Mover
+
+Arraste itens para uma pasta ou para o caminho no alto, marque vários e use "Mover", ou abra a ficha. Exige gerenciar o item e poder editar o destino. Vários itens vão todos juntos ou nenhum vai. O item passa a seguir os acessos da pasta de destino, e a tela avisa quando ela tem link público. Dá para desfazer logo depois.
+
 ## Visualizar
 
 Clique no nome de um PDF (até 50 MB), imagem (até 30 MB) ou texto (até 1 MB) para abrir sem baixar. Vale na lista, na ficha com versões antigas, nos pedidos e na página do link. Os demais formatos só baixam.

@@ -38,7 +38,7 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   'item.rejected': (d) => `devolveu: ${d.item}`,
 };
 
-export function Card({ id, onClose, onChange }: { id: string; onClose: () => void; onChange: () => Promise<void> }) {
+export function Card({ id, onClose, onChange, onMove }: { id: string; onClose: () => void; onChange: () => Promise<void>; onMove: (item: { id: string; name: string }) => void }) {
   const [d, setD] = useState<Details | null>(null);
   const [error, setError] = useState('');
   const [viewing, setViewing] = useState<Viewable | null>(null);
@@ -83,6 +83,7 @@ export function Card({ id, onClose, onChange }: { id: string; onClose: () => voi
             const name = prompt('Novo nome', d.name);
             if (name && name !== d.name) void act(() => api(`/api/nodes/${id}`, 'PATCH', { name }));
           }}>Renomear</button>}
+          {d.level >= 3 && <button onClick={() => onMove({ id, name: d.name })}>Mover</button>}
           {d.level >= 2 && <button onClick={async () => {
             try { await api(`/api/nodes/${id}`, 'DELETE'); onClose(); await onChange(); } catch (e) { setError((e as Error).message); }
           }}>Mover para a lixeira</button>}
