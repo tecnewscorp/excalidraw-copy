@@ -78,6 +78,8 @@ tr[aria-selected=true] td { background: #dfeae9; }
 .login button { justify-content: center; } .login > p, .login > div p { margin-bottom: 1rem; overflow-wrap: anywhere; } .login > button { width: 100%; }
 .login a, .login .link { color: var(--steel); text-decoration: underline; text-underline-offset: .2em; } .login .link { padding: 0; }
 
+.login .other { margin-top: 1.5rem; } .login form > p { margin-top: .6rem; }
+.space { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; } .space progress { width: 10rem; accent-color: var(--steel); }
 .top .team { display: inline-flex; align-items: center; line-height: 1.5; color: inherit; min-height: 2.5rem; padding: .4rem .5rem; text-underline-offset: .2em; } .top .team:not(:hover, [aria-current]) { text-decoration: none; }
 .org-switch { min-height: 2.5rem; max-width: 16rem; background: transparent; color: #fff; border: 1px solid #7d9b9f; border-radius: 4px; padding-inline: .5rem; } .org-switch option { color: var(--ink); }
 .actions select { min-height: 2.5rem; border: 1px solid #9db4b4; border-radius: 4px; padding-inline: .5rem; } .actions .fixed { border: 0; align-self: center; }

@@ -55,7 +55,11 @@ O antivírus começa desligado, e os downloads pedem confirmação. Para ligar, 
 
 ## Abrir uma organização
 
-O cadastro é fechado durante o piloto. O comando cria a organização e convida a pessoa dona:
+**Pela tela.** Em `/criar-conta`, a pessoa informa nome, empresa e email, e a conta nasce quando ela confirma o email. Entra no plano grátis: 2 GB, contando versões e lixeira, e 50 emails por dia (`lib/plan.ts`). A página dos links compartilhados convida quem recebe a criar conta, e o evento `org.created` guarda a origem.
+
+`SIGNUP=closed` fecha o cadastro. No servidor ele nasce fechado; abra com `SIGNUP=open` em `deploy/.env.production`, depois de publicar termos de uso e política de privacidade.
+
+**Pelo terminal, sem limites.** O comando cria a organização e convida a pessoa dona:
 
 ```bash
 npm run org:create -- "Empresa Modelo" pessoa@email.com "Nome da pessoa"

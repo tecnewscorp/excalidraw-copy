@@ -6,7 +6,7 @@ import { Viewer, canPreview } from './Viewer.tsx';
 import type { Scan } from './FileLink.tsx';
 
 type Item = { id: string; kind: 'folder' | 'file'; name: string; updatedAt: string; deletedAt: string | null; size: number | null; scan: Scan | null; version: number | null; folder?: string | null; path?: string[] };
-type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number; more?: boolean };
+type Folder = { items: Item[]; path: { id: string; name: string }[]; level: number; more?: boolean; space?: { used: number; limit: number } | null };
 type Sending = { key: number; name: string; ratio: number; error?: string };
 
 let nextKey = 0;
@@ -139,6 +139,9 @@ export function Browser({ folder = null, inTrash = false }: { folder?: string | 
             </tr>))}</tbody>
         </table>}
         {data?.more && <p className="hint">Mostrando os 100 primeiros. Digite mais uma palavra para refinar.</p>}
+        {data?.space && <p className="hint space">
+          <progress value={data.space.used} max={data.space.limit} aria-label="Espaço usado" /> {formatSize(data.space.used)} de {formatSize(data.space.limit)} usados no plano grátis
+        </p>}
       </main>
 
       {viewing && <Viewer file={{ id: viewing.id, name: viewing.name, size: viewing.size, scan: viewing.scan }} onClose={() => setViewing(null)} />}

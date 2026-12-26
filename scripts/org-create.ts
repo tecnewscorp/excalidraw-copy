@@ -1,10 +1,10 @@
-// Abre um escritório no piloto: npm run org:create -- "Escritório" pessoa@email.com "Nome da pessoa"
+// Abre uma organização sem limites: npm run org:create -- "Organização" pessoa@email.com "Nome da pessoa"
 import pg from 'pg';
 import { signedUrl } from '../lib/signed-link.ts';
 
 const [org, email, name] = process.argv.slice(2).map((a) => a.trim());
 if (!org || !name || !email?.includes('@')) {
-  console.error('Uso: npm run org:create -- "Escritório" pessoa@email.com "Nome da pessoa"');
+  console.error('Uso: npm run org:create -- "Organização" pessoa@email.com "Nome da pessoa"');
   process.exit(1);
 }
 const db = new pg.Client({ connectionString: process.env.DATABASE_ADMIN_URL });
@@ -15,4 +15,4 @@ const { rows } = await db.query(`
   e as (insert into emails (org_id, invite_id, kind) select org_id, id, 'team' from i)
   select id from i`, [org, email, name]);
 await db.end();
-console.log(`Escritório criado. O convite segue por email e vale 7 dias:\n${signedUrl('invite', rows[0].id)}`);
+console.log(`Organização criada. O convite segue por email e vale 7 dias:\n${signedUrl('invite', rows[0].id)}`);

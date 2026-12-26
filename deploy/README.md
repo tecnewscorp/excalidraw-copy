@@ -40,8 +40,10 @@ Guarde uma cópia de `deploy/.env.production` no seu gerenciador de senhas. Sem 
 ```
 
 ```bash
-./acervo escritorio "Contabilidade Modelo" pessoa@email.com "Nome da pessoa"
+./acervo escritorio "Empresa Modelo" pessoa@email.com "Nome da pessoa"
 ```
+
+O cadastro pela tela nasce fechado. Para abrir, publique antes os termos de uso e a política de privacidade, acrescente `SIGNUP=open` ao `.env.production` e rode `./acervo publicar`.
 
 ## 3. Conferir antes de convidar clientes
 

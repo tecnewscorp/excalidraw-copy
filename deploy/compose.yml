@@ -51,6 +51,7 @@ services:
     environment:
       <<: [*storage, *origin]
       DATABASE_URL: postgres://acervo_app:${DB_APP_PASSWORD}@db:5432/acervo
+      SIGNUP: ${SIGNUP:-closed}
     healthcheck: { test: wget -qO /dev/null http://127.0.0.1:3000/api/health, interval: 15s, start_period: 20s }
     depends_on: { provision: { condition: service_completed_successfully } }
 

@@ -2,6 +2,7 @@ import { previewOf } from './preview.ts';
 import { randomUUID } from 'node:crypto';
 import { isUniqueViolation, record, type Tx } from './db.ts';
 import type { Query } from './pgtypes.ts';
+import { requireSpace } from './plan.ts';
 import { AppError, conflict, invalid, notFound } from './errors.ts';
 import { cleanName, requireDestination, requireNode, VIEWER } from './nodes.ts';
 import { discard, finishMultipart, listParts, objectSize, signDownload, signPart, startMultipart } from './storage.ts';
@@ -71,6 +72,7 @@ export async function receive(u: UploadRow) {
 
 /** Abre um envio novo no storage e o registra. O dono é um usuário ou um item de solicitação. */
 export async function openUpload(q: Query, orgId: string, owner: { userId: string } | { itemId: string }, input: UploadInput) {
+  await requireSpace(q, orgId, input.size, 'itemId' in owner);
   const key = `${orgId}/${randomUUID()}`;
   const multipart = await startMultipart(key, input.mime, input.name);
   const { rows } = await q<UploadRow>(`insert into uploads

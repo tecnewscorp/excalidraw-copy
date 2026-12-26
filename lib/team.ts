@@ -1,4 +1,5 @@
 import { record, type Role, type Tx } from './db.ts';
+import { requireEmails } from './plan.ts';
 import { conflict, forbidden, notFound } from './errors.ts';
 
 const requireAdmin = (tx: Tx) => { if (tx.role === 'member') throw forbidden(); };
@@ -16,6 +17,7 @@ export async function invite(tx: Tx, i: { name: string; email: string; role: Rol
   const email = i.email.toLowerCase();
   const member = await tx.q('select 1 from memberships m join users u on u.id = m.user_id where lower(u.email) = $1', [email]);
   if (member.rowCount) throw conflict('Essa pessoa já faz parte da equipe.');
+  await requireEmails(tx.q, tx.session.orgId);
   // Convidar de novo substitui o convite anterior.
   await tx.q('delete from invites where email = $1 and accepted_at is null', [email]);
   const { rows: [open] } = await tx.q('select count(*) as n from invites where accepted_at is null');

@@ -22,3 +22,7 @@ test('limita tentativas de senha de um link sem travar a navegação', () => {
   expect(overLimit(req('3.3.3.3', 'POST', '/api/share/x'), t)).toBe(true);
   expect(overLimit(req('3.3.3.3', 'GET', '/api/share/x'), t)).toBe(false);
 });
+test('limita cadastros por IP', () => {
+  for (let i = 0; i < 20; i++) expect(overLimit(req('4.4.4.4', 'POST', '/api/signup'), 1_000_000)).toBe(false);
+  expect(overLimit(req('4.4.4.4', 'POST', '/api/signup'), 1_000_000)).toBe(true);
+});

@@ -37,9 +37,9 @@ if (!(await healthy())) {
   run('node', 'scripts/dev-setup.ts');
   run('node', 'scripts/demo-data.ts');
   if (existsSync('node_modules/.bin/next')) run('node_modules/.bin/next', 'build');
-  const start = (...args: string[]) => children.push(spawn('node', args, { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, NODE_ENV: 'production' } }));
-  start('node_modules/next/dist/bin/next', 'start');
-  start('scripts/worker.ts');
+  const start = (out: 'ignore' | 'inherit', ...args: string[]) => children.push(spawn('node', args, { stdio: ['ignore', out, 'inherit'], env: { ...process.env, NODE_ENV: 'production' } }));
+  start('ignore', 'node_modules/next/dist/bin/next', 'start');
+  start('inherit', 'scripts/worker.ts'); // mostra aqui os links que iriam por email
   await until('a aplicação não abriu', healthy);
 }
 run('node', 'scripts/demo-link.ts');

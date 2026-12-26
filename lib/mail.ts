@@ -28,6 +28,15 @@ export function renderLogin(name: string, link: string) {
   };
 }
 
+export function renderSignup(name: string, link: string) {
+  const lead = `Falta um passo para criar sua conta no ${PRODUCT}. O botão abaixo vale por 1 hora.`;
+  const footer = 'Se você não pediu esta conta, ignore este email e nada será criado.';
+  return {
+    subject: `Confirme sua conta no ${PRODUCT}`, text: [`Olá, ${name}.`, lead, link, footer].join('\n\n'),
+    html: page(PRODUCT, `<p>Olá, ${esc(name)}.</p><p>${lead}</p>`, 'Confirmar minha conta', link, footer),
+  };
+}
+
 export function renderInvite(i: { name: string; office: string; inviter: string | null }, link: string) {
   const lead = `${i.inviter ? `${i.inviter} convidou você` : 'Você foi convidado'} para trabalhar com os arquivos de ${i.office} no ${PRODUCT}.`;
   const footer = 'O convite vale por 7 dias. Se você não esperava por ele, ignore este email.';

@@ -1,6 +1,7 @@
 // Em memória: vale para uma instância da aplicação, que é o desenho do piloto.
 const RULES: { method?: string; path: string; max: number; seconds: number }[] = [
   { method: 'POST', path: '/api/session', max: 20, seconds: 600 },
+  { method: 'POST', path: '/api/signup', max: 20, seconds: 600 },
   { method: 'POST', path: '/api/share/', max: 30, seconds: 600 },
   { path: '/api/share/', max: 600, seconds: 60 },
   { path: '/api/portal/', max: 600, seconds: 60 },

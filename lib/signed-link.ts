@@ -2,8 +2,8 @@ import { mac, macMatches } from './secret.ts';
 
 // Links derivados, não guardados: um vazamento do banco não expõe links válidos.
 // A finalidade entra na assinatura, então um link do portal não serve como link de acesso.
-type Purpose = 'portal' | 'login' | 'invite' | 'share';
-const PATH = { portal: 'p', login: 'entrar/confirmar', invite: 'convite', share: 's' };
+type Purpose = 'portal' | 'login' | 'invite' | 'share' | 'signup';
+const PATH = { portal: 'p', login: 'entrar/confirmar', invite: 'convite', share: 's', signup: 'criar-conta/confirmar' };
 const body = (purpose: Purpose, id: string, version: number) => `${purpose}:${id}:${version}`;
 
 export function signedUrl(purpose: Purpose, id: string, version = 1) {

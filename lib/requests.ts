@@ -1,6 +1,7 @@
 import { isUniqueViolation, record, type Tx } from './db.ts';
 import { conflict, invalid, notFound } from './errors.ts';
 import { cleanName, createFolder, EDITOR, requireNode, VIEWER } from './nodes.ts';
+import { requireEmails } from './plan.ts';
 import { openRequest } from './open-request.ts';
 import { signedUrl } from './signed-link.ts';
 import { cleanTaxId } from './taxid.ts';
@@ -87,6 +88,7 @@ export async function createRequest(tx: Tx, clientId: string, r: { title: string
   const client = await requireClient(tx, clientId, EDITOR);
   const { rows } = await tx.q(`select $1::date >= ${TODAY} as ok`, [r.due]);
   if (!rows[0].ok) throw invalid('O prazo precisa ser hoje ou uma data futura.');
+  await requireEmails(tx.q, tx.session.orgId);
   return openRequest(tx.q, {
     orgId: tx.session.orgId, clientId, clientFolderId: client.folder_id, ownerId: tx.session.userId, routineId: null,
     title: r.title, period: `${r.period}-01`, due: r.due, items: cleanItems(r.items),

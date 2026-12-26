@@ -30,6 +30,13 @@ export const confirmLogin = (link: string) =>
 export const acceptInvite = (link: string) =>
   start('select invite_accept($1, $2) as ok', verifiedId('invite', link), 'Este convite já foi usado ou venceu. Peça outro a quem convidou você.');
 
+
+/** Também não informa se o email já tem conta: nesse caso a pessoa recebe um link de entrada. */
+export const requestSignup = (s: { email: string; name: string; org: string; source: string }) =>
+  pool.query('select signup_request($1, $2, $3, $4)', [s.email, s.name, s.org, s.source]);
+export const confirmSignup = (link: string) =>
+  start('select signup_consume($1, $2) as ok', verifiedId('signup', link), 'Este link já foi usado ou venceu. Se sua conta já existe, entre com seu email.');
+
 export async function inviteInfo(link: string) {
   const id = verifiedId('invite', link);
   if (!id) return null;

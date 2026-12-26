@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { PRODUCT } from './brand.ts';
 import { openScanner, type Scanner, type Verdict } from './antivirus.ts';
-import { deliver, PermanentMailError, renderInvite, renderLogin, renderMail, type Mail, type MailKind } from './mail.ts';
+import { deliver, PermanentMailError, renderInvite, renderLogin, renderSignup, renderMail, type Mail, type MailKind } from './mail.ts';
 import { openRequest } from './open-request.ts';
 import './pgtypes.ts';
+import { FREE } from './plan.ts';
 import { signedUrl } from './signed-link.ts';
 import { discard, readObject } from './storage.ts';
 
@@ -120,7 +121,11 @@ export function queueReminders(pool: pg.Pool, now = new Date()) {
 }
 
 /** Monta o email no momento do envio. Devolve null se ele perdeu o sentido. */
-async function compose(c: pg.PoolClient, e: { id: string; kind: string; request_id: string | null; login_id: string | null; invite_id: string | null }): Promise<Mail | null> {
+async function compose(c: pg.PoolClient, e: { id: string; kind: string; request_id: string | null; login_id: string | null; invite_id: string | null; signup_id: string | null }): Promise<Mail | null> {
+  if (e.signup_id) {
+    const { rows: [s] } = await c.query('select name, email from signups where id = $1 and used_at is null and expires_at > now()', [e.signup_id]);
+    return s ? { id: e.id, to: s.email, replyTo: null, fromName: PRODUCT, ...renderSignup(s.name, signedUrl('signup', e.signup_id)) } : null;
+  }
   if (e.login_id) {
     const { rows: [l] } = await c.query(`select u.name, u.email from login_links l join users u on u.id = l.user_id
       where l.id = $1 and l.used_at is null and l.expires_at > now()`, [e.login_id]);
@@ -153,10 +158,19 @@ async function compose(c: pg.PoolClient, e: { id: string; kind: string; request_
 export function sendNextEmail(pool: pg.Pool, send: (m: Mail) => Promise<void> = deliver) {
   return inTx(pool, async (c) => {
     // Quem espera para entrar passa na frente dos lembretes.
-    const { rows } = await c.query(`select id, kind, attempts, request_id, login_id, invite_id from emails
-      where status = 'queued' and next_attempt_at <= now() order by login_id is null, next_attempt_at limit 1 for update skip locked`);
+    const { rows } = await c.query(`select id, org_id, kind, attempts, request_id, login_id, invite_id, signup_id from emails
+      where status = 'queued' and next_attempt_at <= now() order by coalesce(login_id, signup_id) is null, next_attempt_at limit 1 for update skip locked`);
     const e = rows[0];
     if (!e) return false;
+    // Lembretes e rotinas não passam pela tela: o teto do plano grátis também vale aqui.
+    if (e.org_id) {
+      const { rows: [o] } = await c.query(`select plan = 'free' and (select count(*) from emails where org_id = o.id and sent_at > now() - interval '1 day') >= $2 as full
+        from organizations o where id = $1`, [e.org_id, FREE.emailsPerDay]);
+      if (o.full) {
+        await c.query("update emails set next_attempt_at = now() + interval '1 hour' where id = $1", [e.id]);
+        return true;
+      }
+    }
     const mail = await compose(c, e);
     if (!mail) {
       await c.query("update emails set status = 'skipped' where id = $1", [e.id]);
@@ -177,6 +191,7 @@ export function sendNextEmail(pool: pg.Pool, send: (m: Mail) => Promise<void> = 
 
 export async function purgeExpired(pool: pg.Pool) {
   await pool.query("delete from sessions where expires_at < now()");
+  await pool.query("delete from signups where expires_at < now() - interval '1 day'");
   await pool.query("delete from login_links where expires_at < now() - interval '1 day'");
   return false;
 }
